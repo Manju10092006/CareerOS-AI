@@ -1410,49 +1410,54 @@ function CityVisual({
     name: city.icon || "map-pin"
   });
 }
+const {
+  canProceed,
+  loadProgress,
+  saveProgress
+} = window.CareerOSGuidanceProgress;
+function browserStorage() {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
 function App() {
-  const saved = (() => {
-    try {
-      return JSON.parse(localStorage.getItem("careeros10Profile") || "null");
-    } catch (error) {
-      return null;
-    }
-  })();
-  const [route, setRoute] = useState(saved ? "results" : "wizard");
-  const [step, setStep] = useState(0);
-  const [profile, setProfile] = useState(saved || {
-    name: "Manjunath",
-    role: "",
-    city: "hyderabad",
-    board: "",
-    budget: "mid",
-    interests: [],
-    goals: [],
-    learningStyle: "balanced",
-    academics: {
-      math: 7,
-      science: 7,
-      biology: 7,
-      english: 7,
-      social: 7
-    }
-  });
+  const [saved] = useState(() => loadProgress(browserStorage()));
+  const [route, setRoute] = useState(saved.completed ? "results" : "wizard");
+  const [step, setStep] = useState(saved.step);
+  const [profile, setProfile] = useState(saved.profile);
+  const [completed, setCompleted] = useState(saved.completed);
+  const [progressSaved, setProgressSaved] = useState(null);
   const [selectedStream, setSelectedStream] = useState(null);
   const [loading, setLoading] = useState(false);
   useEffect(() => {
     window.lucide?.createIcons();
   });
   useEffect(() => {
-    localStorage.setItem("careeros10Profile", JSON.stringify(profile));
-  }, [profile]);
+    setProgressSaved(saveProgress(browserStorage(), {
+      profile,
+      step,
+      completed
+    }));
+  }, [profile, step, completed]);
   const scores = useMemo(() => calcScores(profile), [profile]);
   const rankedList = useMemo(() => rankStreams(scores), [scores]);
   const top = rankedList[0];
-  const updateProfile = patch => setProfile(prev => ({
-    ...prev,
-    ...patch
-  }));
+  const updateProfile = patch => {
+    setProfile(prev => ({
+      ...prev,
+      ...patch
+    }));
+    setCompleted(false);
+  };
+  const restart = () => {
+    setCompleted(false);
+    setStep(0);
+    setRoute("wizard");
+  };
   const goNext = () => {
+    if (!canProceed(profile, step)) return;
     if (step < STEP_LABELS.length - 1) {
       setStep(value => value + 1);
       window.scrollTo({
@@ -1461,6 +1466,7 @@ function App() {
       });
       return;
     }
+    setCompleted(true);
     setLoading(true);
     setTimeout(() => {
       setLoading(false);
@@ -1487,7 +1493,7 @@ function App() {
     });
   };
   const navigate = nextRoute => {
-    setRoute(nextRoute);
+    setRoute(!completed && ["results", "stream"].includes(nextRoute) ? "wizard" : nextRoute);
     window.scrollTo({
       top: 0,
       behavior: "smooth"
@@ -1496,33 +1502,33 @@ function App() {
   if (loading) return React.createElement(Shell, {
     route: route,
     navigate: navigate,
-    profile: profile
+    profile: profile,
+    completed: completed
   }, React.createElement(LoadingScreen, {
     profile: profile
   }));
   return React.createElement(Shell, {
     route: route,
     navigate: navigate,
-    profile: profile
+    profile: profile,
+    completed: completed
   }, route === "wizard" && React.createElement(Wizard, {
     step: step,
     profile: profile,
     updateProfile: updateProfile,
     goNext: goNext,
-    goBack: goBack
+    goBack: goBack,
+    progressSaved: progressSaved
   }), route === "results" && React.createElement(Results, {
     profile: profile,
     rankedList: rankedList,
     openStream: openStream,
     navigate: navigate,
-    restart: () => {
-      setRoute("wizard");
-      setStep(0);
-    }
+    restart: restart
   }), route === "stream" && React.createElement(StreamDetail, {
     profile: profile,
     stream: streamById(selectedStream || top.id),
-    score: scores[selectedStream || top.id],
+    score: completed ? scores[selectedStream || top.id] : null,
     openStream: openStream,
     navigate: navigate
   }), route === "colleges" && React.createElement(CollegesPage, {
@@ -1540,7 +1546,8 @@ function Shell({
   children,
   route,
   navigate,
-  profile
+  profile,
+  completed
 }) {
   const [navHidden, setNavHidden] = useState(false);
   const nav = [{
@@ -1592,7 +1599,7 @@ function Shell({
     className: "nav-inner"
   }, React.createElement("button", {
     className: "brand",
-    onClick: () => navigate(profile?.city ? "results" : "wizard")
+    onClick: () => navigate(completed ? "results" : "wizard")
   }, React.createElement("span", {
     className: "brand-mark"
   }, React.createElement("img", {
@@ -1601,7 +1608,7 @@ function Shell({
   })), React.createElement("span", null, "CareerOS AI")), React.createElement("nav", {
     className: "nav-links",
     "aria-label": "Primary"
-  }, nav.map(item => React.createElement("button", {
+  }, nav.filter(item => completed || !["results", "stream"].includes(item.id)).map(item => React.createElement("button", {
     key: item.id,
     className: `nav-link ${route === item.id || route === "stream" && item.id === "stream" ? "active" : ""}`,
     onClick: () => navigate(item.id),
@@ -1625,9 +1632,11 @@ function Wizard({
   profile,
   updateProfile,
   goNext,
-  goBack
+  goBack,
+  progressSaved
 }) {
-  const canNext = [Boolean(profile.role && profile.name), Boolean(profile.city), Boolean(profile.board && profile.budget), (profile.interests || []).length > 0 && (profile.goals || []).length > 0, true][step];
+  const canNext = canProceed(profile, step);
+  const incompleteHints = ["Enter a name and select Student or Parent to continue.", "Select a city to continue.", "Select a board and budget to continue.", "Select at least one interest and one career goal to continue."];
   return React.createElement("div", {
     className: "wizard-wrap aura-wizard reveal"
   }, React.createElement("div", {
@@ -1638,13 +1647,14 @@ function Wizard({
     className: "phase-label"
   }, "Phase ", step + 1, " of ", STEP_LABELS.length), React.createElement("h4", null, "Assessment flow"), STEP_LABELS.map((label, index) => React.createElement("div", {
     key: label,
+    "aria-current": index === step ? "step" : undefined,
     className: `step-item ${index === step ? "active" : ""} ${index < step ? "complete" : ""}`
   }, React.createElement("span", {
     className: "step-num"
-  }, index + 1), React.createElement("span", null, label))), React.createElement("button", {
-    className: "save-progress",
-    type: "button"
-  }, "Save Progress")), React.createElement("section", null, React.createElement(QuestionHeader, {
+  }, index + 1), React.createElement("span", null, label))), React.createElement("p", {
+    className: "progress-status",
+    role: "status"
+  }, progressSaved === false ? "Progress can’t be saved on this browser. Keep this tab open to continue." : progressSaved ? "Progress saved on this browser." : "")), React.createElement("section", null, React.createElement(QuestionHeader, {
     step: step
   }), step === 0 && React.createElement(ProfileStep, {
     profile: profile,
@@ -1661,7 +1671,7 @@ function Wizard({
   }), step === 4 && React.createElement(AcademicsStep, {
     profile: profile,
     updateProfile: updateProfile
-  }), React.createElement("div", {
+  }), !canNext && React.createElement("p", null, incompleteHints[step]), React.createElement("div", {
     className: "wizard-actions"
   }, React.createElement("button", {
     className: "btn btn-ghost",
@@ -1748,7 +1758,7 @@ function ProfileStep({
     onChange: event => updateProfile({
       name: event.target.value
     }),
-    placeholder: "Manjunath"
+    placeholder: "Your name"
   })), React.createElement("label", {
     className: "field"
   }, React.createElement("span", null, "Learning style"), React.createElement("select", {
@@ -1992,49 +2002,43 @@ function Results({
   const top = rankedList[0];
   const city = cityById(profile.city);
   const cityColleges = collegesForProfile(profile);
-  const percentile = Math.min(99, Math.max(62, Math.round(top.score * 0.92 + 8)));
-  const confidence = top.score >= 86 ? "Excellent match" : top.score >= 76 ? "Strong match" : "Good exploratory match";
+  const alternative = rankedList[1];
+  const reasons = [["Interests", "Connect your selected interests to the subjects you would study."], ["Subject strengths", "Check the breakdown against how confident you feel in each subject."], ["Local options", `Verify stream availability and fees for colleges in ${city.name}.`]];
   return React.createElement("div", {
     className: "reveal"
+  }, React.createElement("section", {
+    className: "decision-board",
+    "aria-labelledby": "guidance-decision-title"
   }, React.createElement("div", {
-    className: "result-head"
-  }, React.createElement("div", {
-    className: "recommend-card"
-  }, React.createElement("div", {
-    className: "eyebrow",
-    style: {
-      color: "var(--blue)"
-    }
+    className: "decision-primary"
+  }, React.createElement("p", {
+    className: "decision-kicker"
   }, React.createElement(Icon, {
-    name: "sparkles"
-  }), " Your recommendations"), React.createElement("h1", null, "Tailored to your ambitions, ", React.createElement("span", null, profile.name || "Student")), React.createElement("p", null, "Based on your interests, goals, subject strengths and ", city.name, " college preference, your strongest path is", " ", React.createElement("strong", null, top.title), ".")), React.createElement("div", {
-    className: "summary-card score-assistant-card"
-  }, React.createElement("div", {
-    className: "assistant-card-head"
-  }, React.createElement("span", {
-    className: "assistant-avatar"
-  }, React.createElement(Icon, {
-    name: "brain"
-  })), React.createElement("span", null, React.createElement("strong", null, "CareerOS Stream Assistant"), React.createElement("em", null, "Best match analysis"))), React.createElement("div", {
-    className: "assistant-chat-bubble"
-  }, React.createElement("span", {
-    className: "assistant-score-chip"
-  }, top.score, "%"), React.createElement("p", null, "Your strongest path is ", React.createElement("strong", null, top.name), ". ", confidence.toLowerCase(), " based on your interests, academic strengths, learning style and ", city.name, " college availability.")), React.createElement("div", {
-    className: "assistant-context-row"
-  }, React.createElement("span", null, percentile, "th percentile fit"), React.createElement("span", null, top.title)), React.createElement("div", {
-    className: "mini-bars"
-  }, rankedList.slice(0, 4).map(stream => React.createElement("div", {
-    className: "mini-bar",
-    key: stream.id
-  }, React.createElement("div", {
-    className: "mini-bar-meta"
-  }, React.createElement("span", null, stream.name), React.createElement("strong", null, stream.score, "%")), React.createElement("span", {
-    className: "mini-track"
-  }, React.createElement("b", {
-    style: {
-      width: `${stream.score}%`
-    }
-  }))))))), React.createElement("div", {
+    name: "compass"
+  }), " Class 10 guidance / Your shortlist"), React.createElement("h1", {
+    id: "guidance-decision-title"
+  }, "Tailored to your ambitions, ", profile.name || "Student"), React.createElement("p", {
+    className: "decision-label"
+  }, "First stream to explore"), React.createElement("h2", null, top.title), React.createElement("p", null, top.summary), React.createElement("p", {
+    className: "decision-note"
+  }, "Rule-based fit, not an admission prediction"), React.createElement("button", {
+    className: "btn btn-primary",
+    onClick: () => openStream(top.id)
+  }, "See why this fits ", React.createElement(Icon, {
+    name: "arrow-right"
+  }))), React.createElement("aside", {
+    className: "decision-side",
+    "aria-labelledby": "guidance-next-title"
+  }, React.createElement("h2", {
+    id: "guidance-next-title"
+  }, "What to check next"), React.createElement("ol", null, reasons.map(([label, description]) => React.createElement("li", {
+    key: label
+  }, React.createElement("strong", null, label), React.createElement("span", null, description)))), alternative && React.createElement("button", {
+    className: "btn btn-ghost",
+    onClick: () => openStream(alternative.id)
+  }, "Compare with ", alternative.name, " ", React.createElement(Icon, {
+    name: "arrow-right"
+  })))), React.createElement("div", {
     className: "tabs"
   }, React.createElement("button", {
     className: "tab-btn active"
@@ -2060,12 +2064,6 @@ function Results({
   }, React.createElement("span", null, React.createElement("strong", null, "Want expert guidance?"), React.createElement("span", null, "Browse city-aware counsellor categories.")), React.createElement(Icon, {
     name: "arrow-right"
   }))), React.createElement("div", {
-    className: "insight-strip"
-  }, React.createElement("span", {
-    className: "mini-icon"
-  }, React.createElement(Icon, {
-    name: "users"
-  })), React.createElement("span", null, "Students with similar signals often compare ", React.createElement("strong", null, rankedList[0].name), " and ", React.createElement("strong", null, rankedList[1].name), " before finalising.")), React.createElement("div", {
     className: "section-title"
   }, React.createElement("h2", null, "Stream results"), React.createElement("button", {
     className: "btn btn-ghost",
@@ -2191,7 +2189,8 @@ function StreamDetail({
     } else if (q.includes("college")) {
       setAnswer(`For your city, start with ${colleges.slice(0, 3).map(college => college.name).join(", ")}. Compare commute, fees, affiliation, stream availability and counselling support.`);
     } else {
-      setAnswer(`${stream.title} fits when your interests and strengths align with ${stream.tags.join(", ")}. Your current score is ${score}%, so it is worth exploring seriously.`);
+      const context = score === null ? "Finish the assessment to see your personal stream fit." : `Your current fit score is ${score}%.`;
+      setAnswer(`${stream.title} fits when your interests and strengths align with ${stream.tags.join(", ")}. ${context}`);
     }
   };
   return React.createElement("div", {
@@ -2200,10 +2199,10 @@ function StreamDetail({
     className: "detail-card"
   }, React.createElement("button", {
     className: "btn btn-ghost",
-    onClick: () => navigate("results")
+    onClick: () => navigate(score === null ? "courses" : "results")
   }, React.createElement(Icon, {
     name: "arrow-left"
-  }), " Back to results"), React.createElement("div", {
+  }), " ", score === null ? "Back to course explorer" : "Back to results"), React.createElement("div", {
     className: "detail-hero"
   }, React.createElement("div", null, React.createElement("div", {
     className: "eyebrow",
@@ -2212,9 +2211,9 @@ function StreamDetail({
     }
   }, React.createElement(Icon, {
     name: stream.icon
-  }), " Stream detail"), React.createElement("h1", null, stream.title), React.createElement("p", null, stream.summary)), React.createElement("div", {
+  }), " Stream detail"), React.createElement("h1", null, stream.title), React.createElement("p", null, stream.summary)), score !== null && React.createElement("div", {
     className: "score-pill"
-  }, React.createElement("strong", null, score, "%"), React.createElement("span", null, score > 78 ? "Strong Match" : "Good Match"))), React.createElement("div", {
+  }, React.createElement("strong", null, score, "%"), React.createElement("span", null, score > 78 ? "Strong Match" : "Good Match"))), score !== null && React.createElement(React.Fragment, null, React.createElement("div", {
     className: "section-title"
   }, React.createElement("h2", null, "Score breakdown")), React.createElement("div", {
     className: "score-table"
@@ -2227,9 +2226,9 @@ function StreamDetail({
     style: {
       width: `${part.score / part.max * 100}%`
     }
-  })), React.createElement("span", null, part.score, "/", part.max)))), React.createElement("div", {
+  })), React.createElement("span", null, part.score, "/", part.max))))), React.createElement("div", {
     className: "detail-grid"
-  }, React.createElement(InfoBlock, {
+  }, score !== null && React.createElement(InfoBlock, {
     title: "Why this fits you",
     items: [`${stream.name} connects with your selected goals and interests.`, `${formatCityName(profile.city)} has ${colleges.length} matching institution options in this build.`, `Your learning style is ${profile.learningStyle}, which is factored into the score.`]
   }), React.createElement(InfoBlock, {
@@ -2257,7 +2256,7 @@ function StreamDetail({
     className: "chatbot-avatar"
   }, React.createElement(Icon, {
     name: "bot"
-  })), React.createElement("div", null, React.createElement("strong", null, "CareerOS Stream Assistant"), React.createElement("span", null, "Answers use your selected city, score and stream data."))), React.createElement("div", {
+  })), React.createElement("div", null, React.createElement("strong", null, "CareerOS Stream Assistant"), React.createElement("span", null, score === null ? "Answers use your selected city and stream data." : "Answers use your selected city, score and stream data."))), React.createElement("div", {
     className: "chat-messages"
   }, React.createElement("div", {
     className: "chat-message bot"

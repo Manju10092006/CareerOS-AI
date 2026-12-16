@@ -454,28 +454,23 @@ function CityVisual({ city, large = false }) {
   return <Icon name={city.icon || "map-pin"} />;
 }
 
-function App() {
-  const saved = (() => {
-    try {
-      return JSON.parse(localStorage.getItem("careeros10Profile") || "null");
-    } catch (error) {
-      return null;
-    }
-  })();
+const { canProceed, loadProgress, saveProgress } = window.CareerOSGuidanceProgress;
 
-  const [route, setRoute] = useState(saved ? "results" : "wizard");
-  const [step, setStep] = useState(0);
-  const [profile, setProfile] = useState(saved || {
-    name: "Manjunath",
-    role: "",
-    city: "hyderabad",
-    board: "",
-    budget: "mid",
-    interests: [],
-    goals: [],
-    learningStyle: "balanced",
-    academics: { math: 7, science: 7, biology: 7, english: 7, social: 7 }
-  });
+function browserStorage() {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function App() {
+  const [saved] = useState(() => loadProgress(browserStorage()));
+  const [route, setRoute] = useState(saved.completed ? "results" : "wizard");
+  const [step, setStep] = useState(saved.step);
+  const [profile, setProfile] = useState(saved.profile);
+  const [completed, setCompleted] = useState(saved.completed);
+  const [progressSaved, setProgressSaved] = useState(null);
   const [selectedStream, setSelectedStream] = useState(null);
   const [loading, setLoading] = useState(false);
 
@@ -484,21 +479,32 @@ function App() {
   });
 
   useEffect(() => {
-    localStorage.setItem("careeros10Profile", JSON.stringify(profile));
-  }, [profile]);
+    setProgressSaved(saveProgress(browserStorage(), { profile, step, completed }));
+  }, [profile, step, completed]);
 
   const scores = useMemo(() => calcScores(profile), [profile]);
   const rankedList = useMemo(() => rankStreams(scores), [scores]);
   const top = rankedList[0];
 
-  const updateProfile = (patch) => setProfile((prev) => ({ ...prev, ...patch }));
+  const updateProfile = (patch) => {
+    setProfile((prev) => ({ ...prev, ...patch }));
+    setCompleted(false);
+  };
+
+  const restart = () => {
+    setCompleted(false);
+    setStep(0);
+    setRoute("wizard");
+  };
 
   const goNext = () => {
+    if (!canProceed(profile, step)) return;
     if (step < STEP_LABELS.length - 1) {
       setStep((value) => value + 1);
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
+    setCompleted(true);
     setLoading(true);
     setTimeout(() => {
       setLoading(false);
@@ -519,14 +525,14 @@ function App() {
   };
 
   const navigate = (nextRoute) => {
-    setRoute(nextRoute);
+    setRoute(!completed && ["results", "stream"].includes(nextRoute) ? "wizard" : nextRoute);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  if (loading) return <Shell route={route} navigate={navigate} profile={profile}><LoadingScreen profile={profile} /></Shell>;
+  if (loading) return <Shell route={route} navigate={navigate} profile={profile} completed={completed}><LoadingScreen profile={profile} /></Shell>;
 
   return (
-    <Shell route={route} navigate={navigate} profile={profile}>
+    <Shell route={route} navigate={navigate} profile={profile} completed={completed}>
       {route === "wizard" && (
         <Wizard
           step={step}
@@ -534,6 +540,7 @@ function App() {
           updateProfile={updateProfile}
           goNext={goNext}
           goBack={goBack}
+          progressSaved={progressSaved}
         />
       )}
       {route === "results" && (
@@ -542,14 +549,14 @@ function App() {
           rankedList={rankedList}
           openStream={openStream}
           navigate={navigate}
-          restart={() => { setRoute("wizard"); setStep(0); }}
+          restart={restart}
         />
       )}
       {route === "stream" && (
         <StreamDetail
           profile={profile}
           stream={streamById(selectedStream || top.id)}
-          score={scores[selectedStream || top.id]}
+          score={completed ? scores[selectedStream || top.id] : null}
           openStream={openStream}
           navigate={navigate}
         />
@@ -563,7 +570,7 @@ function App() {
   );
 }
 
-function Shell({ children, route, navigate, profile }) {
+function Shell({ children, route, navigate, profile, completed }) {
   const [navHidden, setNavHidden] = useState(false);
   const nav = [
     { id: "results", label: "My Results", icon: "home" },
@@ -590,12 +597,12 @@ function Shell({ children, route, navigate, profile }) {
     <div className="app-shell">
       <header className={`top-nav ${navHidden ? "nav-hidden" : ""}`}>
         <div className="nav-inner">
-          <button className="brand" onClick={() => navigate(profile?.city ? "results" : "wizard")}>
+          <button className="brand" onClick={() => navigate(completed ? "results" : "wizard")}>
             <span className="brand-mark"><img src="assets/cities/hyderabad.png" alt="" /></span>
             <span>CareerOS AI</span>
           </button>
           <nav className="nav-links" aria-label="Primary">
-            {nav.map((item) => (
+            {nav.filter((item) => completed || !["results", "stream"].includes(item.id)).map((item) => (
               <button
                 key={item.id}
                 className={`nav-link ${route === item.id || (route === "stream" && item.id === "stream") ? "active" : ""}`}
@@ -620,14 +627,14 @@ function Shell({ children, route, navigate, profile }) {
   );
 }
 
-function Wizard({ step, profile, updateProfile, goNext, goBack }) {
-  const canNext = [
-    Boolean(profile.role && profile.name),
-    Boolean(profile.city),
-    Boolean(profile.board && profile.budget),
-    (profile.interests || []).length > 0 && (profile.goals || []).length > 0,
-    true
-  ][step];
+function Wizard({ step, profile, updateProfile, goNext, goBack, progressSaved }) {
+  const canNext = canProceed(profile, step);
+  const incompleteHints = [
+    "Enter a name and select Student or Parent to continue.",
+    "Select a city to continue.",
+    "Select a board and budget to continue.",
+    "Select at least one interest and one career goal to continue."
+  ];
 
   return (
     <div className="wizard-wrap aura-wizard reveal">
@@ -636,12 +643,16 @@ function Wizard({ step, profile, updateProfile, goNext, goBack }) {
           <div className="phase-label">Phase {step + 1} of {STEP_LABELS.length}</div>
           <h4>Assessment flow</h4>
           {STEP_LABELS.map((label, index) => (
-            <div key={label} className={`step-item ${index === step ? "active" : ""} ${index < step ? "complete" : ""}`}>
+            <div key={label} aria-current={index === step ? "step" : undefined} className={`step-item ${index === step ? "active" : ""} ${index < step ? "complete" : ""}`}>
               <span className="step-num">{index + 1}</span>
               <span>{label}</span>
             </div>
           ))}
-          <button className="save-progress" type="button">Save Progress</button>
+          <p className="progress-status" role="status">
+            {progressSaved === false
+              ? "Progress can’t be saved on this browser. Keep this tab open to continue."
+              : progressSaved ? "Progress saved on this browser." : ""}
+          </p>
         </aside>
         <section>
           <QuestionHeader step={step} />
@@ -650,6 +661,7 @@ function Wizard({ step, profile, updateProfile, goNext, goBack }) {
           {step === 2 && <BoardBudgetStep profile={profile} updateProfile={updateProfile} />}
           {step === 3 && <InterestsStep profile={profile} updateProfile={updateProfile} />}
           {step === 4 && <AcademicsStep profile={profile} updateProfile={updateProfile} />}
+          {!canNext && <p>{incompleteHints[step]}</p>}
           <div className="wizard-actions">
             <button className="btn btn-ghost" onClick={goBack} disabled={step === 0}>
               <Icon name="arrow-left" /> Back
@@ -729,7 +741,7 @@ function ProfileStep({ profile, updateProfile }) {
     <div className="input-grid">
       <label className="field">
         <span>Student name</span>
-        <input value={profile.name || ""} onChange={(event) => updateProfile({ name: event.target.value })} placeholder="Manjunath" />
+        <input value={profile.name || ""} onChange={(event) => updateProfile({ name: event.target.value })} placeholder="Your name" />
       </label>
       <label className="field">
         <span>Learning style</span>
@@ -952,52 +964,39 @@ function Results({ profile, rankedList, openStream, navigate, restart }) {
   const top = rankedList[0];
   const city = cityById(profile.city);
   const cityColleges = collegesForProfile(profile);
-  const percentile = Math.min(99, Math.max(62, Math.round(top.score * 0.92 + 8)));
-  const confidence = top.score >= 86 ? "Excellent match" : top.score >= 76 ? "Strong match" : "Good exploratory match";
+  const alternative = rankedList[1];
+  const reasons = [
+    ["Interests", "Connect your selected interests to the subjects you would study."],
+    ["Subject strengths", "Check the breakdown against how confident you feel in each subject."],
+    ["Local options", `Verify stream availability and fees for colleges in ${city.name}.`]
+  ];
 
   return (
     <div className="reveal">
-      <div className="result-head">
-        <div className="recommend-card">
-          <div className="eyebrow" style={{ color: "var(--blue)" }}><Icon name="sparkles" /> Your recommendations</div>
-          <h1>Tailored to your ambitions, <span>{profile.name || "Student"}</span></h1>
-          <p>
-            Based on your interests, goals, subject strengths and {city.name} college preference, your strongest path is
-            {" "}<strong>{top.title}</strong>.
-          </p>
+      <section className="decision-board" aria-labelledby="guidance-decision-title">
+        <div className="decision-primary">
+          <p className="decision-kicker"><Icon name="compass" /> Class 10 guidance / Your shortlist</p>
+          <h1 id="guidance-decision-title">Tailored to your ambitions, {profile.name || "Student"}</h1>
+          <p className="decision-label">First stream to explore</p>
+          <h2>{top.title}</h2>
+          <p>{top.summary}</p>
+          <p className="decision-note">Rule-based fit, not an admission prediction</p>
+          <button className="btn btn-primary" onClick={() => openStream(top.id)}>
+            See why this fits <Icon name="arrow-right" />
+          </button>
         </div>
-        <div className="summary-card score-assistant-card">
-          <div className="assistant-card-head">
-            <span className="assistant-avatar"><Icon name="brain" /></span>
-            <span>
-              <strong>CareerOS Stream Assistant</strong>
-              <em>Best match analysis</em>
-            </span>
-          </div>
-          <div className="assistant-chat-bubble">
-            <span className="assistant-score-chip">{top.score}%</span>
-            <p>
-              Your strongest path is <strong>{top.name}</strong>. {confidence.toLowerCase()} based on your interests,
-              academic strengths, learning style and {city.name} college availability.
-            </p>
-          </div>
-          <div className="assistant-context-row">
-            <span>{percentile}th percentile fit</span>
-            <span>{top.title}</span>
-          </div>
-          <div className="mini-bars">
-            {rankedList.slice(0, 4).map((stream) => (
-              <div className="mini-bar" key={stream.id}>
-                <div className="mini-bar-meta">
-                  <span>{stream.name}</span>
-                  <strong>{stream.score}%</strong>
-                </div>
-                <span className="mini-track"><b style={{ width: `${stream.score}%` }}></b></span>
-              </div>
+        <aside className="decision-side" aria-labelledby="guidance-next-title">
+          <h2 id="guidance-next-title">What to check next</h2>
+          <ol>
+            {reasons.map(([label, description]) => (
+              <li key={label}><strong>{label}</strong><span>{description}</span></li>
             ))}
-          </div>
-        </div>
-      </div>
+          </ol>
+          {alternative && <button className="btn btn-ghost" onClick={() => openStream(alternative.id)}>
+            Compare with {alternative.name} <Icon name="arrow-right" />
+          </button>}
+        </aside>
+      </section>
 
       <div className="tabs">
         <button className="tab-btn active">Recommended Streams</button>
@@ -1015,13 +1014,6 @@ function Results({ profile, rankedList, openStream, navigate, restart }) {
           <span><strong>Want expert guidance?</strong><span>Browse city-aware counsellor categories.</span></span>
           <Icon name="arrow-right" />
         </button>
-      </div>
-
-      <div className="insight-strip">
-        <span className="mini-icon"><Icon name="users" /></span>
-        <span>
-          Students with similar signals often compare <strong>{rankedList[0].name}</strong> and <strong>{rankedList[1].name}</strong> before finalising.
-        </span>
       </div>
 
       <div className="section-title">
@@ -1127,23 +1119,27 @@ function StreamDetail({ profile, stream, score, navigate }) {
     } else if (q.includes("college")) {
       setAnswer(`For your city, start with ${colleges.slice(0, 3).map((college) => college.name).join(", ")}. Compare commute, fees, affiliation, stream availability and counselling support.`);
     } else {
-      setAnswer(`${stream.title} fits when your interests and strengths align with ${stream.tags.join(", ")}. Your current score is ${score}%, so it is worth exploring seriously.`);
+      const context = score === null
+        ? "Finish the assessment to see your personal stream fit."
+        : `Your current fit score is ${score}%.`;
+      setAnswer(`${stream.title} fits when your interests and strengths align with ${stream.tags.join(", ")}. ${context}`);
     }
   };
 
   return (
     <div className="detail-shell reveal">
       <section className="detail-card">
-        <button className="btn btn-ghost" onClick={() => navigate("results")}><Icon name="arrow-left" /> Back to results</button>
+        <button className="btn btn-ghost" onClick={() => navigate(score === null ? "courses" : "results")}><Icon name="arrow-left" /> {score === null ? "Back to course explorer" : "Back to results"}</button>
         <div className="detail-hero">
           <div>
             <div className="eyebrow" style={{ color: stream.color }}><Icon name={stream.icon} /> Stream detail</div>
             <h1>{stream.title}</h1>
             <p>{stream.summary}</p>
           </div>
-          <div className="score-pill"><strong>{score}%</strong><span>{score > 78 ? "Strong Match" : "Good Match"}</span></div>
+          {score !== null && <div className="score-pill"><strong>{score}%</strong><span>{score > 78 ? "Strong Match" : "Good Match"}</span></div>}
         </div>
 
+        {score !== null && <>
         <div className="section-title">
           <h2>Score breakdown</h2>
         </div>
@@ -1157,12 +1153,13 @@ function StreamDetail({ profile, stream, score, navigate }) {
           ))}
         </div>
 
+        </>}
         <div className="detail-grid">
-          <InfoBlock title="Why this fits you" items={[
+          {score !== null && <InfoBlock title="Why this fits you" items={[
             `${stream.name} connects with your selected goals and interests.`,
             `${formatCityName(profile.city)} has ${colleges.length} matching institution options in this build.`,
             `Your learning style is ${profile.learningStyle}, which is factored into the score.`
-          ]} />
+          ]} />}
           <InfoBlock title="Core subjects" items={stream.subjects} />
           <InfoBlock title="Career opportunities" items={stream.careers} />
           <InfoBlock title="Entrance exams" items={stream.exams} />
@@ -1178,7 +1175,7 @@ function StreamDetail({ profile, stream, score, navigate }) {
             <span className="chatbot-avatar"><Icon name="bot" /></span>
             <div>
               <strong>CareerOS Stream Assistant</strong>
-              <span>Answers use your selected city, score and stream data.</span>
+              <span>{score === null ? "Answers use your selected city and stream data." : "Answers use your selected city, score and stream data."}</span>
             </div>
           </div>
           <div className="chat-messages">
