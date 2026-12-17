@@ -1413,7 +1413,8 @@ function CityVisual({
 const {
   canProceed,
   loadProgress,
-  saveProgress
+  saveProgress,
+  clearProgress
 } = window.CareerOSGuidanceProgress;
 function browserStorage() {
   try {
@@ -1429,22 +1430,36 @@ function App() {
   const [profile, setProfile] = useState(saved.profile);
   const [completed, setCompleted] = useState(saved.completed);
   const [progressSaved, setProgressSaved] = useState(null);
+  const [persist, setPersist] = useState(true);
+  const [privacyStatus, setPrivacyStatus] = useState("");
   const [selectedStream, setSelectedStream] = useState(null);
   const [loading, setLoading] = useState(false);
   useEffect(() => {
     window.lucide?.createIcons();
   });
   useEffect(() => {
-    setProgressSaved(saveProgress(browserStorage(), {
+    if (persist) setProgressSaved(saveProgress(browserStorage(), {
       profile,
       step,
       completed
     }));
-  }, [profile, step, completed]);
+  }, [profile, step, completed, persist]);
   const scores = useMemo(() => calcScores(profile), [profile]);
   const rankedList = useMemo(() => rankStreams(scores), [scores]);
   const top = rankedList[0];
+  const clearBrowserAnswers = () => {
+    if (!window.confirm("Clear your saved Class 10 answers on this browser? This cannot be undone.")) return;
+    const cleared = clearProgress(browserStorage());
+    setPersist(false);
+    setPrivacyStatus(cleared ? "Class 10 answers cleared on this browser." : "The form was reset, but saved answers could not be fully cleared. Clear this site’s browser data before leaving a shared device.");
+    setProgressSaved(null);
+    setProfile(loadProgress(null).profile);
+    setSelectedStream(null);
+    restart();
+  };
   const updateProfile = patch => {
+    setPersist(true);
+    setPrivacyStatus("");
     setProfile(prev => ({
       ...prev,
       ...patch
@@ -1540,7 +1555,14 @@ function App() {
     profile: profile
   }), route === "counsellors" && React.createElement(CounsellorsPage, {
     profile: profile
-  }), route === "paths" && React.createElement(CareerPathsPage, null));
+  }), route === "paths" && React.createElement(CareerPathsPage, null), React.createElement("footer", {
+    className: "guidance-privacy"
+  }, React.createElement("button", {
+    className: "btn btn-ghost",
+    onClick: clearBrowserAnswers
+  }, "Clear this browser\u2019s answers"), React.createElement("p", {
+    role: "status"
+  }, privacyStatus)));
 }
 function Shell({
   children,

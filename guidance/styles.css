@@ -3012,3 +3012,11 @@ h4,
   .decision-board { grid-template-columns: minmax(0, 1fr); }
   .decision-side { border-top: 1px solid #ccd9e1; }
 }
+
+.guidance-privacy {
+  border-top: 1px solid #ccd9e1;
+  margin: 2rem 0 1rem;
+  padding-block: 1rem;
+}
+.guidance-privacy p { color: var(--muted); margin: .5rem 0 0; }
+.guidance-privacy .btn:focus-visible { outline: 3px solid #163d72; outline-offset: 3px; }
