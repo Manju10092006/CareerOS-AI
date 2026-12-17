@@ -2976,3 +2976,39 @@ h4,
     min-width: 96px;
   }
 }
+
+.progress-status {
+  color: var(--muted);
+  font-size: 0.875rem;
+  margin: 1rem 0 0;
+}
+
+/* Class 10 result: action-first shortlist */
+.decision-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  margin-bottom: 1.5rem;
+  border: 1px solid #ccd9e1;
+  border-radius: 24px;
+  overflow: hidden;
+  color: #152d37;
+  background: #fff;
+}
+.decision-primary, .decision-side { padding: clamp(1.25rem, 4vw, 2.75rem); min-width: 0; }
+.decision-primary { background: #edf5f3; }
+.decision-primary h1 { font-size: clamp(1.75rem, 3.7vw, 3.1rem); line-height: 1.08; margin: .65rem 0 1.8rem; overflow-wrap: anywhere; }
+.decision-primary h2 { font-size: clamp(1.2rem, 2.4vw, 1.75rem); line-height: 1.2; margin: .3rem 0; }
+.decision-kicker, .decision-label { color: #365853; font-weight: 700; font-size: .82rem; }
+.decision-kicker { display: flex; align-items: center; gap: .5rem; }
+.decision-note { font-size: .88rem; margin: 1.25rem 0 .75rem; }
+.decision-side h2 { font-size: 1.25rem; margin: 0 0 .85rem; }
+.decision-side ol { margin: 0 0 1.25rem; padding-inline-start: 1.55rem; }
+.decision-side li { padding-inline-start: .35rem; margin: 0 0 .9rem; }
+.decision-side li::marker { color: #315c55; font-weight: 750; }
+.decision-side li span { display: block; color: #42565e; font-size: .92rem; line-height: 1.5; }
+.decision-board .btn { max-width: 100%; white-space: normal; text-align: start; }
+.decision-board .btn:focus-visible { outline: 3px solid #163d72; outline-offset: 3px; }
+@media (max-width: 720px) {
+  .decision-board { grid-template-columns: minmax(0, 1fr); }
+  .decision-side { border-top: 1px solid #ccd9e1; }
+}
