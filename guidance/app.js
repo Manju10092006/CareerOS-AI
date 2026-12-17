@@ -454,7 +454,7 @@ function CityVisual({ city, large = false }) {
   return <Icon name={city.icon || "map-pin"} />;
 }
 
-const { canProceed, loadProgress, saveProgress } = window.CareerOSGuidanceProgress;
+const { canProceed, loadProgress, saveProgress, clearProgress } = window.CareerOSGuidanceProgress;
 
 function browserStorage() {
   try {
@@ -471,6 +471,8 @@ function App() {
   const [profile, setProfile] = useState(saved.profile);
   const [completed, setCompleted] = useState(saved.completed);
   const [progressSaved, setProgressSaved] = useState(null);
+  const [persist, setPersist] = useState(true);
+  const [privacyStatus, setPrivacyStatus] = useState("");
   const [selectedStream, setSelectedStream] = useState(null);
   const [loading, setLoading] = useState(false);
 
@@ -479,14 +481,29 @@ function App() {
   });
 
   useEffect(() => {
-    setProgressSaved(saveProgress(browserStorage(), { profile, step, completed }));
-  }, [profile, step, completed]);
+    if (persist) setProgressSaved(saveProgress(browserStorage(), { profile, step, completed }));
+  }, [profile, step, completed, persist]);
 
   const scores = useMemo(() => calcScores(profile), [profile]);
   const rankedList = useMemo(() => rankStreams(scores), [scores]);
   const top = rankedList[0];
 
+  const clearBrowserAnswers = () => {
+    if (!window.confirm("Clear your saved Class 10 answers on this browser? This cannot be undone.")) return;
+    const cleared = clearProgress(browserStorage());
+    setPersist(false);
+    setPrivacyStatus(cleared
+      ? "Class 10 answers cleared on this browser."
+      : "The form was reset, but saved answers could not be fully cleared. Clear this site’s browser data before leaving a shared device.");
+    setProgressSaved(null);
+    setProfile(loadProgress(null).profile);
+    setSelectedStream(null);
+    restart();
+  };
+
   const updateProfile = (patch) => {
+    setPersist(true);
+    setPrivacyStatus("");
     setProfile((prev) => ({ ...prev, ...patch }));
     setCompleted(false);
   };
@@ -566,6 +583,10 @@ function App() {
       {route === "psychometric" && <PsychometricPage profile={profile} />}
       {route === "counsellors" && <CounsellorsPage profile={profile} />}
       {route === "paths" && <CareerPathsPage />}
+      <footer className="guidance-privacy">
+        <button className="btn btn-ghost" onClick={clearBrowserAnswers}>Clear this browser’s answers</button>
+        <p role="status">{privacyStatus}</p>
+      </footer>
     </Shell>
   );
 }

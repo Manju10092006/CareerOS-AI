@@ -60,3 +60,24 @@ test("invalid saved JSON and inaccessible storage do not crash guidance", () => 
   assert.equal(saveProgress(blocked, { profile: completeProfile, step: 4 }), false);
   assert.equal(saveProgress(null, {}), false);
 });
+
+test("clear removes both versions without touching unrelated storage", () => {
+  const { clearProgress } = require("../guidance/progress.js");
+  const data = new Map([[STORAGE_KEY, "{}"], [LEGACY_KEY, JSON.stringify(completeProfile)], ["unrelated", "keep"]]);
+  const storage = { removeItem: key => data.delete(key), getItem: key => data.get(key) ?? null };
+  assert.equal(clearProgress(storage), true);
+  assert.deepEqual([...data], [["unrelated", "keep"]]);
+  assert.equal(loadProgress(storage).profile.name, "");
+});
+
+test("clear reports partial denial and still attempts both removals", () => {
+  const { clearProgress } = require("../guidance/progress.js");
+  const attempted = [];
+  const storage = {
+    removeItem(key) { attempted.push(key); if (key === LEGACY_KEY) throw new Error("denied"); },
+    getItem() { return null; }
+  };
+  assert.equal(clearProgress(storage), false);
+  assert.deepEqual(attempted, [LEGACY_KEY, STORAGE_KEY]);
+  assert.equal(clearProgress(null), false);
+});

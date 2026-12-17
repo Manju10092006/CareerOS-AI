@@ -74,7 +74,20 @@
     }
   }
 
-  const api = { canProceed, loadProgress, saveProgress, STORAGE_KEY, LEGACY_KEY };
+  function clearProgress(storage) {
+    let cleared = true;
+    for (const key of [LEGACY_KEY, STORAGE_KEY]) {
+      try {
+        storage.removeItem(key);
+        if (storage.getItem(key) !== null) cleared = false;
+      } catch {
+        cleared = false;
+      }
+    }
+    return cleared;
+  }
+
+  const api = { canProceed, loadProgress, saveProgress, clearProgress, STORAGE_KEY, LEGACY_KEY };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else global.CareerOSGuidanceProgress = api;
 })(globalThis);
