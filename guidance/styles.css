@@ -3020,3 +3020,6 @@ h4,
 }
 .guidance-privacy p { color: var(--muted); margin: .5rem 0 0; }
 .guidance-privacy .btn:focus-visible { outline: 3px solid #163d72; outline-offset: 3px; }
+
+.question-head h2[tabindex="-1"] { scroll-margin-block-start: 6rem; }
+.question-head h2[tabindex="-1"]:focus-visible { outline: 2px solid #163d72; outline-offset: .25rem; }

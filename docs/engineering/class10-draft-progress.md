@@ -22,3 +22,5 @@ node --check guidance/app.compiled.js
 Browser check: serve the repo locally; open `/guidance/` in a clean profile. Enter a synthetic name, select a role using the keyboard, advance one phase, and refresh. The city phase should return without the My Results navigation. Complete the required choices and generate results; refresh again and verify the result returns. In a browser profile that blocks storage, the status should report that the assessment can continue while the tab is open.
 
 On a shared device, choose **Clear this browser’s answers** at the foot of the guidance page and confirm. This resets the open form and removes both CareerOS Class 10 storage keys without removing unrelated site data. If the browser blocks storage operations or a key cannot be confirmed absent, the page says it could not verify removal. Close other guidance tabs before clearing; a still-open tab can save its own draft again.
+
+Keyboard navigation: activate **Continue** or **Back** using Enter. The new phase heading should receive focus and be visible below the navigation, so the next Tab moves into that phase’s controls. A normal page load or restored draft does not steal focus.
