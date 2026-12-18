@@ -1,4 +1,4 @@
-const { useEffect, useMemo, useState } = React;
+const { useEffect, useMemo, useRef, useState } = React;
 
 const SOURCE_LINKS = [
   { label: "Telangana State Portal - Learning in Telangana", url: "https://www.telangana.gov.in/learning-in-telangana/" },
@@ -518,7 +518,6 @@ function App() {
     if (!canProceed(profile, step)) return;
     if (step < STEP_LABELS.length - 1) {
       setStep((value) => value + 1);
-      window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
     setCompleted(true);
@@ -532,7 +531,6 @@ function App() {
 
   const goBack = () => {
     setStep((value) => Math.max(0, value - 1));
-    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const openStream = (streamId) => {
@@ -736,6 +734,16 @@ function HeroIntro({ profile }) {
 }
 
 function QuestionHeader({ step }) {
+  const heading = useRef(null);
+  const previousStep = useRef(step);
+
+  useEffect(() => {
+    if (previousStep.current === step) return;
+    previousStep.current = step;
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView({ block: "start", behavior: "instant" });
+  }, [step]);
+
   const data = [
     ["Who is using CareerOS?", "Tell us who the recommendation is for. This keeps the language and advice aligned."],
     ["Choose your city preference", "Search or select a popular city. Colleges and pathways will be allocated from that city first."],
@@ -747,7 +755,7 @@ function QuestionHeader({ step }) {
   return (
     <div className="question-head">
       <div>
-        <h2>{data[0]}</h2>
+        <h2 ref={heading} tabIndex={-1}>{data[0]}</h2>
         <p>{data[1]}</p>
       </div>
       <div className="progress-ring" style={{ "--progress": `${((step + 1) / STEP_LABELS.length) * 100}%` }}>

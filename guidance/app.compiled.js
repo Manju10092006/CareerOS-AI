@@ -1,6 +1,7 @@
 const {
   useEffect,
   useMemo,
+  useRef,
   useState
 } = React;
 const SOURCE_LINKS = [{
@@ -1475,10 +1476,6 @@ function App() {
     if (!canProceed(profile, step)) return;
     if (step < STEP_LABELS.length - 1) {
       setStep(value => value + 1);
-      window.scrollTo({
-        top: 0,
-        behavior: "smooth"
-      });
       return;
     }
     setCompleted(true);
@@ -1494,10 +1491,6 @@ function App() {
   };
   const goBack = () => {
     setStep(value => Math.max(0, value - 1));
-    window.scrollTo({
-      top: 0,
-      behavior: "smooth"
-    });
   };
   const openStream = streamId => {
     setSelectedStream(streamId);
@@ -1757,10 +1750,26 @@ function HeroIntro({
 function QuestionHeader({
   step
 }) {
+  const heading = useRef(null);
+  const previousStep = useRef(step);
+  useEffect(() => {
+    if (previousStep.current === step) return;
+    previousStep.current = step;
+    heading.current?.focus({
+      preventScroll: true
+    });
+    heading.current?.scrollIntoView({
+      block: "start",
+      behavior: "instant"
+    });
+  }, [step]);
   const data = [["Who is using CareerOS?", "Tell us who the recommendation is for. This keeps the language and advice aligned."], ["Choose your city preference", "Search or select a popular city. Colleges and pathways will be allocated from that city first."], ["Board and budget context", "This helps us separate government, aided, private and integrated coaching style options."], ["Interests and career intent", "Select what genuinely pulls you. The strongest recommendations come from honest signals."], ["Academic strength profile", "Move the sliders based on your current confidence, not your dream marks."]][step];
   return React.createElement("div", {
     className: "question-head"
-  }, React.createElement("div", null, React.createElement("h2", null, data[0]), React.createElement("p", null, data[1])), React.createElement("div", {
+  }, React.createElement("div", null, React.createElement("h2", {
+    ref: heading,
+    tabIndex: -1
+  }, data[0]), React.createElement("p", null, data[1])), React.createElement("div", {
     className: "progress-ring",
     style: {
       "--progress": `${(step + 1) / STEP_LABELS.length * 100}%`
