@@ -1953,23 +1953,6 @@ function getRecommendedExams(profile) {
   }
   return exams.slice(0, 8);
 }
-function getCollegesByExamScore(exam, score, category = "general") {
-  const examColleges = COLLEGES.filter(c => c.exam === exam.id || c.exam === exam);
-  return examColleges.map(c => {
-    const cut = c.cutoff[category] || c.cutoff.general;
-    let status;
-    if (exam === "jee_main" || exam.id === "jee_main") {
-      status = score >= cut + 2 ? "safe" : score >= cut - 2 ? "moderate" : score >= cut - 6 ? "reach" : null;
-    } else {
-      status = score >= cut + 5 ? "safe" : score >= cut - 5 ? "moderate" : score >= cut - 15 ? "reach" : null;
-    }
-    return {
-      ...c,
-      status,
-      cutoffForCat: cut
-    };
-  }).filter(c => c.status);
-}
 function calcReadiness(profile, history) {
   let base = 50;
   const m = profile.marks || 0;
@@ -2363,7 +2346,7 @@ function Step0Role({
   }, [{
     id: "student",
     label: "I am the Student",
-    desc: "Personalised exam timeline, mock tests & college recommendations for me",
+    desc: "Personalised exam timeline, mock tests & college exploration for me",
     icon: React.createElement("svg", {
       width: "22",
       height: "22",
@@ -2743,7 +2726,7 @@ function Step4Budget({
       color: "#64748B",
       fontSize: 14
     }
-  }, "We'll filter colleges that fit your family's financial plan.")), React.createElement("div", {
+  }, "This records your budget preference. Confirm current fees on each institute's official website.")), React.createElement("div", {
     className: "flex flex-col gap-3 mb-8"
   }, BUDGETS.map(b => React.createElement("button", {
     key: b.id,
@@ -2823,7 +2806,7 @@ function Step5Marks({
       color: "#64748B",
       fontSize: 14
     }
-  }, "Used to match cut-offs and shortlist colleges you can target.")), React.createElement("div", {
+  }, "Your name personalizes the dashboard. Your Class 12 marks are not used to predict admission.")), React.createElement("div", {
     className: "flex flex-col gap-6 mb-8"
   }, React.createElement("div", null, React.createElement("label", {
     style: {
@@ -2897,7 +2880,7 @@ function Step5Marks({
     style: {
       color: "#374151"
     }
-  }, "Note:"), " JEE Main requires 75% minimum (65% for SC/ST). NEET requires 50% minimum. CLAT requires 45%. You can update marks as results arrive."))), React.createElement("div", {
+  }, "Note:"), " Exam registration and seat-allocation rules can differ. Check the official rules for your exam, admission year and category."))), React.createElement("div", {
     className: "flex gap-3"
   }, React.createElement("button", {
     className: "btn-outline",
@@ -3205,7 +3188,7 @@ function Topbar({
     className: "top-actions"
   }, React.createElement("div", {
     className: "verified-pill"
-  }, Icon.shield, React.createElement("span", null, "Verified Student")), React.createElement("div", {
+  }, Icon.shield, React.createElement("span", null, profile.role === "parent" ? "Parent profile" : "Student profile")), React.createElement("div", {
     className: "avatar-pill"
   }, initials)));
 }
@@ -3222,7 +3205,7 @@ function HomeTab({
   const statCards = [{
     label: "Career Readiness",
     value: `${readiness}/100`,
-    sub: readiness >= 80 ? "Strong placement track" : "Keep practising",
+    sub: readiness >= 80 ? "High practice-planning score" : "Keep practising",
     color: "#6366F1",
     bg: "#EEF2FF"
   }, {
@@ -3271,12 +3254,12 @@ function HomeTab({
     className: "feature-grid"
   }, [{
     label: "Exam Intelligence",
-    sub: "Eligibility, patterns, cut-offs",
+    sub: "Exam patterns and official resources",
     tab: "exams",
     icon: Icon.exam
   }, {
     label: "College Studio",
-    sub: "Ranked options by score and budget",
+    sub: "Browse colleges and find official admissions sources",
     tab: "colleges",
     icon: Icon.college
   }, {
@@ -3327,13 +3310,13 @@ function HomeTab({
       color: "#1b1b20",
       marginBottom: 16
     }
-  }, "Placement path is healthy."), React.createElement("p", {
+  }, "Plan your next step."), React.createElement("p", {
     style: {
       fontSize: 15,
       lineHeight: 1.7,
       color: "#747782"
     }
-  }, "Your exam choices, college filters, and mock readiness are connected into one execution loop."))), React.createElement("div", {
+  }, "Explore exams, check official college information, or practise with a mock test."))), React.createElement("div", {
     className: "card",
     style: {
       padding: 24,
@@ -3493,7 +3476,7 @@ function HomeTab({
     color: "#6366F1"
   }, {
     label: "Find Colleges",
-    sub: "Filter by marks & budget",
+    sub: "Explore colleges by entrance exam",
     tab: "colleges",
     color: "#10B981"
   }, {
@@ -3564,7 +3547,7 @@ function HomeTab({
       color: "#B45309",
       lineHeight: 1.5
     }
-  }, "JEE Main requires 75% in 12th. Your current marks (", profile.marks, "%) may affect eligibility. Focus on improving board scores.")))), testHistory.length > 0 && React.createElement("div", {
+  }, "Your recorded Class 12 marks are ", profile.marks, "%. Check the official eligibility and seat-allocation rules for your year; this dashboard does not determine eligibility.")))), testHistory.length > 0 && React.createElement("div", {
     className: "card",
     style: {
       padding: 22
@@ -3698,7 +3681,7 @@ function HomeTab({
       maxWidth: 320,
       margin: "0 auto 20px"
     }
-  }, "Take your first mock test to get performance analytics and college cut-off eligibility predictions."), React.createElement("button", {
+  }, "Take your first mock test to see practice performance analytics."), React.createElement("button", {
     className: "btn-primary",
     onClick: () => onNav("tests")
   }, "Start Mock Test")));
@@ -3743,7 +3726,7 @@ function ExamExplorer({
       color: "#64748B",
       fontSize: 14
     }
-  }, "Detailed cut-offs, exam patterns, eligibility and preparation tips for every major exam.")), React.createElement("div", {
+  }, "Explore exam patterns, eligibility summaries, preparation tips and official sources.")), React.createElement("div", {
     style: {
       display: "flex",
       gap: 0,
@@ -4068,70 +4051,7 @@ function ExamExplorer({
       color: "#B45309",
       lineHeight: 1.6
     }
-  }, exp.pattern.marking))), subTab === "cutoffs" && React.createElement("div", null, React.createElement("div", {
-    style: {
-      fontSize: 13,
-      fontWeight: 700,
-      color: "#374151",
-      marginBottom: 12
-    }
-  }, "Category-wise Cut-offs (Last 2 Years)"), Object.entries(exp.cutoff || {}).slice(0, 2).map(([yr, vals]) => React.createElement("div", {
-    key: yr,
-    style: {
-      marginBottom: 16
-    }
-  }, React.createElement("div", {
-    style: {
-      fontSize: 12,
-      fontWeight: 700,
-      color: "#6366F1",
-      marginBottom: 8
-    }
-  }, yr), React.createElement("div", {
-    style: {
-      display: "flex",
-      gap: 10,
-      flexWrap: "wrap"
-    }
-  }, Object.entries(vals).map(([cat, val]) => React.createElement("div", {
-    key: cat,
-    style: {
-      background: "#F8FAFC",
-      border: "1px solid #E2E8F0",
-      borderRadius: 8,
-      padding: "8px 14px",
-      textAlign: "center",
-      minWidth: 80
-    }
-  }, React.createElement("div", {
-    style: {
-      fontSize: 15,
-      fontWeight: 800,
-      color: "#0F172A"
-    }
-  }, val), React.createElement("div", {
-    style: {
-      fontSize: 10,
-      color: "#94A3B8",
-      fontWeight: 700,
-      textTransform: "uppercase",
-      marginTop: 2
-    }
-  }, cat === "general" ? "GEN" : cat === "obcNcl" ? "OBC-NCL" : cat === "ews" ? "EWS" : cat.toUpperCase())))))), React.createElement("div", {
-    style: {
-      background: "#EEF2FF",
-      border: "1px solid #C7D2FE",
-      borderRadius: 10,
-      padding: "12px 14px",
-      marginTop: 4
-    }
-  }, React.createElement("p", {
-    style: {
-      fontSize: 12,
-      color: "#4338CA",
-      lineHeight: 1.6
-    }
-  }, React.createElement("strong", null, "Note:"), " Percentile shown for JEE Main; total marks shown for NEET, BITSAT; raw score shown for CLAT/AILET. Cut-offs vary by college/course."))), subTab === "colleges" && React.createElement("div", null, React.createElement("div", {
+  }, exp.pattern.marking))), subTab === "cutoffs" && React.createElement(AdmissionsSources, { exam: exp }), subTab === "colleges" && React.createElement("div", null, React.createElement("div", {
     style: {
       fontSize: 13,
       fontWeight: 700,
@@ -4273,454 +4193,74 @@ function ExamExplorer({
     }
   }, "Official Website \u2192")))))));
 }
-function CollegeFinder({
-  profile
-}) {
-  const [exam, setExam] = useState("jee_main");
-  const [score, setScore] = useState("");
-  const [category, setCategory] = useState("general");
-  const [budgetFilter, setBudgetFilter] = useState("all");
-  const [typeFilter, setTypeFilter] = useState("all");
-  const [searched, setSearched] = useState(false);
+const JOSAA_RANKS_URL = "https://josaa.nic.in/or-cr/";
+function AdmissionsSources({ exam }) {
+  const hasJoSAA = !exam || exam.id === "jee_main" || exam.id === "jee_adv";
+  const linkProps = { target: "_blank", rel: "noopener noreferrer" };
+  return React.createElement("div", null,
+    React.createElement("h2", { style: { fontSize: 16, fontWeight: 700, marginBottom: 8 } }, "Cutoff comparisons unavailable"),
+    React.createElement("p", { style: { fontSize: 14, color: "#475569", lineHeight: 1.6 } },
+      "CareerOS does not have verified admission cutoffs and cannot predict your chances. Check the official source for your exam or counseling authority."
+    ),
+    hasJoSAA && React.createElement("p", { style: { marginTop: 12 } },
+      React.createElement("a", { ...linkProps, href: JOSAA_RANKS_URL, style: { textDecoration: "underline" } }, "Official JoSAA opening and closing ranks"),
+      React.createElement("span", { style: { display: "block", fontSize: 13, color: "#475569", marginTop: 4 } },
+        "For JoSAA-participating programs, check the year, round, institute, program, quota, seat category, seat pool and rank type. Past ranks do not guarantee admission."
+      )
+    ),
+    exam?.officialSite && React.createElement("p", { style: { marginTop: 12 } },
+      React.createElement("a", { ...linkProps, href: exam.officialSite, style: { textDecoration: "underline" } }, exam.name + " official website")
+    )
+  );
+}
+function CollegeFinder({ profile }) {
+  const examChoices = EXAMS;
+  const [examId, setExamId] = useState(() => examChoices.find(exam => exam.streams.includes(profile.stream || "pcm"))?.id || examChoices[0]?.id || "");
+  const [type, setType] = useState("all");
   const [wishlist, setWishlist] = useState([]);
-  const examObj = EXAMS.find(e => e.id === exam);
-  const streamExams = EXAMS.filter(e => e.streams.includes(profile.stream || "pcm"));
-  const handleSearch = () => {
-    if (score) setSearched(true);
-  };
-  const rawResults = searched && score ? getCollegesByExamScore(exam, Number(score), category) : [];
-  const results = rawResults.filter(c => {
-    if (typeFilter !== "all" && c.type !== typeFilter) return false;
-    if (budgetFilter === "all") return true;
-    const fees = parseFloat((c.fees || "0").replace(/[^0-9.]/g, ""));
-    if (budgetFilter === "under1" && fees > 1) return false;
-    if (budgetFilter === "1to5" && (fees < 1 || fees > 5)) return false;
-    if (budgetFilter === "above5" && fees < 5) return false;
-    return true;
-  });
-  const statusConfig = {
-    safe: {
-      label: "Safe Bet",
-      color: "#10B981",
-      bg: "#ECFDF5"
-    },
-    moderate: {
-      label: "Moderate",
-      color: "#F59E0B",
-      bg: "#FFFBEB"
-    },
-    reach: {
-      label: "Reach",
-      color: "#EF4444",
-      bg: "#FEF2F2"
-    }
-  };
-  return React.createElement("div", null, React.createElement("div", {
-    style: {
-      marginBottom: 24
-    }
-  }, React.createElement("div", {
-    style: {
-      fontSize: 11,
-      fontWeight: 700,
-      letterSpacing: ".08em",
-      color: "#6366F1",
-      textTransform: "uppercase",
-      marginBottom: 6
-    }
-  }, "College Finder"), React.createElement("h1", {
-    style: {
-      fontSize: 26,
-      fontWeight: 800,
-      color: "#0F172A",
-      letterSpacing: "-.03em",
-      marginBottom: 6
-    }
-  }, "Find Your Best-Fit Colleges"), React.createElement("p", {
-    style: {
-      color: "#64748B",
-      fontSize: 14
-    }
-  }, "Enter your score/percentile to see which colleges you can safely target, with real cut-off data.")), React.createElement("div", {
-    className: "card",
-    style: {
-      padding: 24,
-      marginBottom: 24
-    }
-  }, React.createElement("div", {
-    style: {
-      display: "grid",
-      gridTemplateColumns: "1fr 1fr 1fr",
-      gap: 16,
-      marginBottom: 16
-    }
-  }, React.createElement("div", null, React.createElement("label", {
-    style: {
-      fontSize: 12,
-      fontWeight: 600,
-      color: "#374151",
-      display: "block",
-      marginBottom: 6
-    }
-  }, "Entrance Exam"), React.createElement("select", {
-    className: "inp",
-    value: exam,
-    onChange: e => {
-      setExam(e.target.value);
-      setSearched(false);
-    }
-  }, EXAMS.map(e => React.createElement("option", {
-    key: e.id,
-    value: e.id
-  }, e.name)))), React.createElement("div", null, React.createElement("label", {
-    style: {
-      fontSize: 12,
-      fontWeight: 600,
-      color: "#374151",
-      display: "block",
-      marginBottom: 6
-    }
-  }, "Your Score / Percentile", React.createElement("span", {
-    style: {
-      fontWeight: 400,
-      color: "#94A3B8",
-      marginLeft: 4
-    }
-  }, "(", exam === "jee_main" || exam === "mht_cet" || exam === "kcet" || exam === "wbjee" ? "percentile" : exam === "neet" || exam === "bitsat" || exam === "clat" || exam === "ailet" || exam === "nata" ? "marks out of " + examObj?.pattern?.totalMarks : "rank/score", ")")), React.createElement("input", {
-    className: "inp",
-    type: "number",
-    placeholder: "Enter your score...",
-    value: score,
-    onChange: e => {
-      setScore(e.target.value);
-      setSearched(false);
-    }
-  })), React.createElement("div", null, React.createElement("label", {
-    style: {
-      fontSize: 12,
-      fontWeight: 600,
-      color: "#374151",
-      display: "block",
-      marginBottom: 6
-    }
-  }, "Category"), React.createElement("select", {
-    className: "inp",
-    value: category,
-    onChange: e => setCategory(e.target.value)
-  }, React.createElement("option", {
-    value: "general"
-  }, "General"), React.createElement("option", {
-    value: "obc"
-  }, "OBC-NCL"), React.createElement("option", {
-    value: "sc"
-  }, "SC"), React.createElement("option", {
-    value: "st"
-  }, "ST"), React.createElement("option", {
-    value: "ews"
-  }, "EWS")))), React.createElement("div", {
-    style: {
-      display: "flex",
-      gap: 12,
-      alignItems: "flex-end"
-    }
-  }, React.createElement("div", {
-    style: {
-      flex: 1
-    }
-  }, React.createElement("label", {
-    style: {
-      fontSize: 12,
-      fontWeight: 600,
-      color: "#374151",
-      display: "block",
-      marginBottom: 6
-    }
-  }, "College Type"), React.createElement("select", {
-    className: "inp",
-    value: typeFilter,
-    onChange: e => setTypeFilter(e.target.value)
-  }, React.createElement("option", {
-    value: "all"
-  }, "All Types"), React.createElement("option", {
-    value: "Govt"
-  }, "Government"), React.createElement("option", {
-    value: "State Govt"
-  }, "State Government"), React.createElement("option", {
-    value: "Govt-Aided"
-  }, "Government Aided"), React.createElement("option", {
-    value: "Deemed"
-  }, "Deemed University"), React.createElement("option", {
-    value: "Private"
-  }, "Private"))), React.createElement("div", {
-    style: {
-      flex: 1
-    }
-  }, React.createElement("label", {
-    style: {
-      fontSize: 12,
-      fontWeight: 600,
-      color: "#374151",
-      display: "block",
-      marginBottom: 6
-    }
-  }, "Fee Range"), React.createElement("select", {
-    className: "inp",
-    value: budgetFilter,
-    onChange: e => setBudgetFilter(e.target.value)
-  }, React.createElement("option", {
-    value: "all"
-  }, "Any Budget"), React.createElement("option", {
-    value: "under1"
-  }, "Under \u20B91L/yr"), React.createElement("option", {
-    value: "1to5"
-  }, "\u20B91\u20135L/yr"), React.createElement("option", {
-    value: "above5"
-  }, "\u20B95L+/yr"))), React.createElement("button", {
-    className: "btn-primary",
-    style: {
-      flexShrink: 0,
-      height: 40
-    },
-    onClick: handleSearch,
-    disabled: !score
-  }, "Search Colleges"))), searched && React.createElement("div", null, React.createElement("div", {
-    style: {
-      display: "flex",
-      gap: 12,
-      marginBottom: 16
-    }
-  }, Object.entries(statusConfig).map(([k, v]) => {
-    const count = results.filter(r => r.status === k).length;
-    return React.createElement("div", {
-      key: k,
-      style: {
-        background: v.bg,
-        border: `1px solid ${v.color}33`,
-        borderRadius: 10,
-        padding: "10px 16px",
-        flex: 1,
-        textAlign: "center"
-      }
-    }, React.createElement("div", {
-      style: {
-        fontSize: 22,
-        fontWeight: 800,
-        color: v.color
-      }
-    }, count), React.createElement("div", {
-      style: {
-        fontSize: 12,
-        fontWeight: 600,
-        color: v.color
-      }
-    }, v.label));
-  }), React.createElement("div", {
-    style: {
-      background: "#F8FAFC",
-      border: "1px solid #E2E8F0",
-      borderRadius: 10,
-      padding: "10px 16px",
-      flex: 1,
-      textAlign: "center"
-    }
-  }, React.createElement("div", {
-    style: {
-      fontSize: 22,
-      fontWeight: 800,
-      color: "#0F172A"
-    }
-  }, results.length), React.createElement("div", {
-    style: {
-      fontSize: 12,
-      fontWeight: 600,
-      color: "#64748B"
-    }
-  }, "Total Matches"))), results.length === 0 ? React.createElement("div", {
-    className: "card",
-    style: {
-      padding: 32,
-      textAlign: "center"
-    }
-  }, React.createElement("p", {
-    style: {
-      fontWeight: 600,
-      color: "#0F172A",
-      marginBottom: 8
-    }
-  }, "No colleges found for this score/filter combination."), React.createElement("p", {
-    style: {
-      fontSize: 13,
-      color: "#64748B"
-    }
-  }, "Try a different exam, score range, or widen the filters above.")) : React.createElement("div", {
-    style: {
-      display: "flex",
-      flexDirection: "column",
-      gap: 12
-    }
-  }, ["safe", "moderate", "reach"].map(status => {
-    const group = results.filter(r => r.status === status);
-    if (!group.length) return null;
-    const cfg = statusConfig[status];
-    return React.createElement("div", {
-      key: status
-    }, React.createElement("div", {
-      style: {
-        fontSize: 12,
-        fontWeight: 700,
-        color: cfg.color,
-        textTransform: "uppercase",
-        letterSpacing: ".06em",
-        marginBottom: 8,
-        display: "flex",
-        alignItems: "center",
-        gap: 8
-      }
-    }, React.createElement("div", {
-      style: {
-        width: 8,
-        height: 8,
-        borderRadius: "50%",
-        background: cfg.color
-      }
-    }), cfg.label, " (", group.length, ")"), React.createElement("div", {
-      style: {
-        display: "flex",
-        flexDirection: "column",
-        gap: 8
-      }
-    }, group.map(c => React.createElement("div", {
-      key: c.id,
-      className: "card",
-      style: {
-        padding: 18,
-        display: "flex",
-        alignItems: "center",
-        gap: 16
-      }
-    }, React.createElement("div", {
-      style: {
-        flex: 1
-      }
-    }, React.createElement("div", {
-      style: {
-        display: "flex",
-        alignItems: "center",
-        gap: 8,
-        marginBottom: 4
-      }
-    }, React.createElement("span", {
-      style: {
-        fontWeight: 700,
-        fontSize: 15,
-        color: "#0F172A"
-      }
-    }, c.name), React.createElement("span", {
-      className: "badge",
-      style: {
-        background: cfg.bg,
-        color: cfg.color
-      }
-    }, cfg.label), React.createElement("span", {
-      className: "badge",
-      style: {
-        background: "#F1F5F9",
-        color: "#64748B"
-      }
-    }, c.type)), React.createElement("div", {
-      style: {
-        fontSize: 12,
-        color: "#64748B",
-        marginBottom: 8
-      }
-    }, c.location, " \xB7 ", c.rank), React.createElement("div", {
-      style: {
-        display: "flex",
-        gap: 20,
-        fontSize: 12
-      }
-    }, React.createElement("span", {
-      style: {
-        color: "#374151"
-      }
-    }, React.createElement("strong", null, "Cut-off:"), " ", c.cutoffForCat, " (", category.toUpperCase(), ")"), React.createElement("span", {
-      style: {
-        color: "#374151"
-      }
-    }, React.createElement("strong", null, "Fees:"), " ", c.fees), React.createElement("span", {
-      style: {
-        color: "#374151"
-      }
-    }, React.createElement("strong", null, "Placements:"), " ", c.placements))), React.createElement("div", {
-      style: {
-        display: "flex",
-        gap: 2
-      }
-    }, Array.from({
-      length: c.stars || 3
-    }).map((_, i) => React.createElement("div", {
-      key: i,
-      style: {
-        width: 14,
-        height: 14,
-        color: "#F59E0B"
-      }
-    }, Icon.star))), React.createElement("button", {
-      onClick: () => setWishlist(w => w.includes(c.id) ? w.filter(x => x !== c.id) : [...w, c.id]),
-      style: {
-        width: 34,
-        height: 34,
-        borderRadius: "50%",
-        border: "1.5px solid #E2E8F0",
-        background: wishlist.includes(c.id) ? "#FEE2E2" : "#fff",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        cursor: "pointer",
-        color: wishlist.includes(c.id) ? "#EF4444" : "#CBD5E1"
-      }
-    }, React.createElement("div", {
-      style: {
-        width: 16,
-        height: 16
-      }
-    }, Icon.heart))))));
-  }))), !searched && React.createElement("div", {
-    className: "card",
-    style: {
-      padding: 32,
-      textAlign: "center"
-    }
-  }, React.createElement("div", {
-    style: {
-      width: 56,
-      height: 56,
-      background: "#EEF2FF",
-      borderRadius: 16,
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-      margin: "0 auto 16px"
-    }
-  }, React.createElement("div", {
-    style: {
-      width: 28,
-      height: 28,
-      color: "#6366F1"
-    }
-  }, Icon.college)), React.createElement("div", {
-    style: {
-      fontWeight: 700,
-      fontSize: 16,
-      color: "#0F172A",
-      marginBottom: 6
-    }
-  }, "Enter your score to find colleges"), React.createElement("p", {
-    style: {
-      fontSize: 13,
-      color: "#64748B"
-    }
-  }, "We'll match your score against 2024 cut-offs across 25+ top colleges and show Safe, Moderate & Reach options.")));
+  const exam = examChoices.find(choice => choice.id === examId);
+  const examColleges = COLLEGES.filter(college => college.exam === examId);
+  const types = [...new Set(examColleges.map(college => college.type))];
+  const examples = examColleges.filter(college => type === "all" || college.type === type);
+  return React.createElement("div", null,
+    React.createElement("div", { style: { marginBottom: 24 } },
+      React.createElement("h1", { style: { fontSize: 26, fontWeight: 800, color: "#0F172A", marginBottom: 6 } }, "College Finder"),
+      React.createElement("p", { style: { color: "#475569", fontSize: 14 } }, "Browse a starting list of colleges by entrance exam. Examples are not ranked or matched to your application.")
+    ),
+    React.createElement("section", { className: "card", style: { padding: 20, marginBottom: 16 } },
+      React.createElement(AdmissionsSources, { exam })
+    ),
+    React.createElement("section", { className: "card", style: { padding: 20, marginBottom: 16 } },
+      React.createElement("h2", { style: { fontSize: 16, fontWeight: 700, marginBottom: 12 } }, "Browse college examples"),
+      React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))", gap: 12 } },
+        React.createElement("label", null, "Entrance exam",
+          React.createElement("select", { className: "inp", value: examId, onChange: e => { setExamId(e.target.value); setType("all"); } },
+            examChoices.map(choice => React.createElement("option", { key: choice.id, value: choice.id }, choice.name))
+          )
+        ),
+        React.createElement("label", null, "College type",
+          React.createElement("select", { className: "inp", value: type, onChange: e => setType(e.target.value) },
+            React.createElement("option", { value: "all" }, "All types"),
+            types.map(item => React.createElement("option", { key: item, value: item }, item))
+          )
+        )
+      )
+    ),
+    examples.length === 0 && React.createElement("p", { role: "status", style: { color: "#475569", fontSize: 14 } },
+      "No college examples are listed for this exam. Use the official source above to continue your research."
+    ),
+    React.createElement("ul", { style: { display: "grid", gap: 8, padding: 0, listStyle: "none" } },
+      examples.map(college => React.createElement("li", { key: college.id, className: "card", style: { padding: 16 } },
+        React.createElement("h3", { style: { fontWeight: 700, marginBottom: 4 } }, college.name),
+        React.createElement("p", { style: { fontSize: 13, color: "#475569", marginBottom: 8 } }, college.location, " · ", college.type),
+        React.createElement("button", { type: "button", className: "btn-outline", style: { padding: "6px 12px", fontSize: 13 },
+          "aria-label": "Shortlist " + college.name,
+          "aria-pressed": wishlist.includes(college.id),
+          onClick: () => setWishlist(previous => previous.includes(college.id) ? previous.filter(id => id !== college.id) : [...previous, college.id])
+        }, wishlist.includes(college.id) ? "Shortlisted" : "Shortlist")
+      ))
+    )
+  );
 }
 function MockTests({
   profile,
@@ -5590,7 +5130,7 @@ function ProgressTracker({
       color: "#64748B",
       fontSize: 14
     }
-  }, "Track your improvement over time, identify weak areas, and predict your college eligibility.")), testHistory.length === 0 ? React.createElement("div", {
+  }, "Track your practice improvement over time and identify weak areas.")), testHistory.length === 0 ? React.createElement("div", {
     className: "card",
     style: {
       padding: 48,
