@@ -2993,81 +2993,6 @@ function Step6Goals({
     })
   }, "Generate My Plan")));
 }
-function AIProcessing({
-  profile,
-  onDone
-}) {
-  const [step, setStep] = useState(0);
-  const steps = ["Analysing your stream & board...", "Matching entrance exam eligibility...", "Scanning 25+ college cut-offs...", "Building your personalised roadmap...", "Calculating readiness score..."];
-  useEffect(() => {
-    const t = setInterval(() => setStep(s => {
-      if (s >= steps.length - 1) {
-        clearInterval(t);
-        setTimeout(onDone, 700);
-        return s;
-      }
-      return s + 1;
-    }), 800);
-    return () => clearInterval(t);
-  }, []);
-  return React.createElement("div", {
-    style: {
-      minHeight: "100vh",
-      background: "linear-gradient(132deg,#fafcff 0%,#eef4ff 58%,#f7f9ff 100%)",
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center"
-    }
-  }, React.createElement("div", {
-    style: {
-      textAlign: "center",
-      maxWidth: 400,
-      padding: 32
-    }
-  }, React.createElement("div", {
-    style: {
-      display: "flex",
-      justifyContent: "center",
-      marginBottom: 32
-    }
-  }, React.createElement("div", {
-    className: "ai-ring"
-  })), React.createElement("h2", {
-    style: {
-      fontSize: 22,
-      fontWeight: 800,
-      color: "#0F172A",
-      marginBottom: 8,
-      letterSpacing: "-.02em"
-    }
-  }, "Building your plan"), React.createElement("div", {
-    style: {
-      height: 48,
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center"
-    }
-  }, React.createElement("p", {
-    key: step,
-    className: "fade-up",
-    style: {
-      fontSize: 14,
-      color: "#64748B"
-    }
-  }, steps[step] || steps[steps.length - 1])), React.createElement("div", {
-    className: "prog-bar mt-6",
-    style: {
-      maxWidth: 240,
-      margin: "24px auto 0"
-    }
-  }, React.createElement("div", {
-    className: "prog-fill",
-    style: {
-      width: `${(step + 1) / steps.length * 100}%`,
-      background: "linear-gradient(90deg,#6366F1,#8B5CF6)"
-    }
-  }))));
-}
 function Onboarding({
   onComplete
 }) {
@@ -6540,9 +6465,6 @@ function App() {
   }, [phase, activeTab, testHistory.length]);
   const handleOnboardComplete = p => {
     setProfile(p);
-    setPhase("processing");
-  };
-  const handleProcessingDone = () => {
     setPhase("dashboard");
   };
   const handleTestComplete = result => {
@@ -6550,10 +6472,6 @@ function App() {
   };
   if (phase === "onboarding") return React.createElement(Onboarding, {
     onComplete: handleOnboardComplete
-  });
-  if (phase === "processing") return React.createElement(AIProcessing, {
-    profile: profile,
-    onDone: handleProcessingDone
   });
   const tabContent = () => {
     switch (activeTab) {
