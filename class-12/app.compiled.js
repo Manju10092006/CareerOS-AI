@@ -3172,19 +3172,17 @@ function Sidebar({
   }, profile.name || "Student", profile.state && ` · ${profile.state}`)));
 }
 function Topbar({
-  profile
+  profile,
+  onReset
 }) {
   const initials = (profile.name || "Student").split(" ").filter(Boolean).slice(0, 2).map(part => part[0]).join("").toUpperCase() || "ST";
   return React.createElement("div", {
     className: "topbar"
-  }, React.createElement("div", {
-    className: "search-pill"
-  }, Icon.search, React.createElement("input", {
-    value: "",
-    placeholder: "Search exams, colleges, goals",
-    readOnly: true,
-    "aria-label": "Search"
-  })), React.createElement("div", {
+  }, React.createElement("button", {
+    type: "button",
+    className: "btn-outline",
+    onClick: onReset
+  }, "Start over"), React.createElement("div", {
     className: "top-actions"
   }, React.createElement("div", {
     className: "verified-pill"
@@ -6010,6 +6008,13 @@ function App() {
   const handleTestComplete = result => {
     setTestHistory(h => [...h, result]);
   };
+  const resetProfile = () => {
+    if (!window.confirm("Clear this profile and mock test history, then start over?")) return;
+    setProfile({});
+    setTestHistory([]);
+    setActiveTab("home");
+    setPhase("onboarding");
+  };
   if (phase === "onboarding") return React.createElement(Onboarding, {
     onComplete: handleOnboardComplete
   });
@@ -6064,7 +6069,8 @@ function App() {
   }), React.createElement("div", {
     className: "main-content"
   }, React.createElement(Topbar, {
-    profile: profile
+    profile: profile,
+    onReset: resetProfile
   }), React.createElement("div", {
     className: "content-inner"
   }, tabContent())));
