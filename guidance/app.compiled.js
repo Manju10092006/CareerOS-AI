@@ -1579,7 +1579,7 @@ function Shell({
     icon: "book-open"
   }, {
     id: "psychometric",
-    label: "Psychometric",
+    label: "Subject ratings",
     icon: "brain"
   }, {
     id: "colleges",
@@ -2052,7 +2052,7 @@ function Results({
     className: "decision-label"
   }, "First stream to explore"), React.createElement("h2", null, top.title), React.createElement("p", null, top.summary), React.createElement("p", {
     className: "decision-note"
-  }, "Rule-based fit, not an admission prediction"), React.createElement("button", {
+  }, "Guidance points compare questionnaire answers with fixed rules. They do not measure aptitude or predict admission."), React.createElement("button", {
     className: "btn btn-primary",
     onClick: () => openStream(top.id)
   }, "See why this fits ", React.createElement(Icon, {
@@ -2082,12 +2082,12 @@ function Results({
   }, "Courses"), React.createElement("button", {
     className: "tab-btn",
     onClick: () => navigate("psychometric")
-  }, "Psychometric")), React.createElement("div", {
+  }, "Subject ratings")), React.createElement("div", {
     className: "cta-grid"
   }, React.createElement("button", {
     className: "cta-card",
     onClick: () => navigate("psychometric")
-  }, React.createElement("span", null, React.createElement("strong", null, "Want a deeper analysis?"), React.createElement("span", null, "Run a personality and aptitude style assessment.")), React.createElement(Icon, {
+  }, React.createElement("span", null, React.createElement("strong", null, "Review your subject ratings"), React.createElement("span", null, "See the ratings from your questionnaire.")), React.createElement(Icon, {
     name: "brain"
   })), React.createElement("button", {
     className: "cta-card alt",
@@ -2170,7 +2170,7 @@ function StreamResultCard({
     }
   }))))), React.createElement("div", {
     className: "score-pill"
-  }, React.createElement("strong", null, stream.score, "%"), React.createElement("span", null, stream.score > 78 ? "Strong Match" : "Good Match")), React.createElement("span", {
+  }, React.createElement("strong", null, stream.score, "/100"), React.createElement("span", null, "Guidance points")), React.createElement("span", {
     className: "chev"
   }, React.createElement(Icon, {
     name: "chevron-right"
@@ -2198,7 +2198,7 @@ function CollegeCard({
     className: "tag"
   }, "Verified source"))), React.createElement("div", {
     className: "college-fee"
-  }, college.match || 80, "% match", React.createElement("span", null, college.fee)));
+  }, Number.isFinite(college.match) ? college.match + "/100 guidance points" : null, React.createElement("span", null, college.fee)));
 }
 function StreamDetail({
   profile,
@@ -2220,7 +2220,7 @@ function StreamDetail({
     } else if (q.includes("college")) {
       setAnswer(`For your city, start with ${colleges.slice(0, 3).map(college => college.name).join(", ")}. Compare commute, fees, affiliation, stream availability and counselling support.`);
     } else {
-      const context = score === null ? "Finish the assessment to see your personal stream fit." : `Your current fit score is ${score}%.`;
+      const context = score === null ? "Complete the questionnaire to see rule-based guidance points." : `The questionnaire gave this pathway ${score}/100 guidance points, not a prediction.`;
       setAnswer(`${stream.title} fits when your interests and strengths align with ${stream.tags.join(", ")}. ${context}`);
     }
   };
@@ -2244,7 +2244,7 @@ function StreamDetail({
     name: stream.icon
   }), " Stream detail"), React.createElement("h1", null, stream.title), React.createElement("p", null, stream.summary)), score !== null && React.createElement("div", {
     className: "score-pill"
-  }, React.createElement("strong", null, score, "%"), React.createElement("span", null, score > 78 ? "Strong Match" : "Good Match"))), score !== null && React.createElement(React.Fragment, null, React.createElement("div", {
+  }, React.createElement("strong", null, score, "/100"), React.createElement("span", null, "Guidance points"))), score !== null && React.createElement(React.Fragment, null, React.createElement("div", {
     className: "section-title"
   }, React.createElement("h2", null, "Score breakdown")), React.createElement("div", {
     className: "score-table"
@@ -2488,17 +2488,17 @@ function PsychometricPage({
   profile
 }) {
   const traits = [{
-    label: "Analytical clarity",
-    value: profile.academics?.math || 7
+    label: "Math",
+    value: profile.academics?.math
   }, {
-    label: "Scientific curiosity",
-    value: profile.academics?.science || 7
+    label: "Science",
+    value: profile.academics?.science
   }, {
-    label: "Communication confidence",
-    value: profile.academics?.english || 7
+    label: "English",
+    value: profile.academics?.english
   }, {
-    label: "Social reasoning",
-    value: profile.academics?.social || 7
+    label: "Social studies",
+    value: profile.academics?.social
   }];
   return React.createElement("div", {
     className: "reveal"
@@ -2511,7 +2511,7 @@ function PsychometricPage({
     }
   }, React.createElement(Icon, {
     name: "brain"
-  }), " Psychometric preview"), React.createElement("h1", null, "Scientific assessment layer"), React.createElement("p", null, "This page is ready for a full 80-question test. For now it uses the profile signals to preview your aptitude pattern.")), React.createElement("div", {
+  }), " Subject self-ratings"), React.createElement("h1", null, "Your subject self-ratings"), React.createElement("p", null, "These are the subject ratings used by the questionnaire, including defaults you can edit. This is not a personality or aptitude test.")), React.createElement("div", {
     className: "mini-stat-grid",
     style: {
       marginTop: 18
@@ -2519,7 +2519,7 @@ function PsychometricPage({
   }, traits.map(trait => React.createElement("div", {
     className: "mini-stat",
     key: trait.label
-  }, React.createElement("strong", null, trait.value, "/10"), React.createElement("span", null, trait.label)))));
+  }, React.createElement("strong", null, Number.isFinite(trait.value) ? trait.value + "/10" : "Not rated"), React.createElement("span", null, trait.label)))));
 }
 function CounsellorsPage({
   profile
