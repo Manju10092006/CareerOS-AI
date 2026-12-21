@@ -595,7 +595,7 @@ function Shell({ children, route, navigate, profile, completed }) {
     { id: "results", label: "My Results", icon: "home" },
     { id: "stream", label: "Streams", icon: "graduation-cap" },
     { id: "courses", label: "Courses", icon: "book-open" },
-    { id: "psychometric", label: "Psychometric", icon: "brain" },
+    { id: "psychometric", label: "Subject ratings", icon: "brain" },
     { id: "colleges", label: "Colleges", icon: "school" },
     { id: "counsellors", label: "Counsellors", icon: "phone" },
     { id: "paths", label: "Career Paths", icon: "briefcase" }
@@ -1009,7 +1009,7 @@ function Results({ profile, rankedList, openStream, navigate, restart }) {
           <p className="decision-label">First stream to explore</p>
           <h2>{top.title}</h2>
           <p>{top.summary}</p>
-          <p className="decision-note">Rule-based fit, not an admission prediction</p>
+          <p className="decision-note">Guidance points compare questionnaire answers with fixed rules. They do not measure aptitude or predict admission.</p>
           <button className="btn btn-primary" onClick={() => openStream(top.id)}>
             See why this fits <Icon name="arrow-right" />
           </button>
@@ -1031,12 +1031,12 @@ function Results({ profile, rankedList, openStream, navigate, restart }) {
         <button className="tab-btn active">Recommended Streams</button>
         <button className="tab-btn" onClick={() => navigate("colleges")}>Colleges ({cityColleges.length})</button>
         <button className="tab-btn" onClick={() => navigate("courses")}>Courses</button>
-        <button className="tab-btn" onClick={() => navigate("psychometric")}>Psychometric</button>
+        <button className="tab-btn" onClick={() => navigate("psychometric")}>Subject ratings</button>
       </div>
 
       <div className="cta-grid">
         <button className="cta-card" onClick={() => navigate("psychometric")}>
-          <span><strong>Want a deeper analysis?</strong><span>Run a personality and aptitude style assessment.</span></span>
+          <span><strong>Review your subject ratings</strong><span>See the ratings from your questionnaire.</span></span>
           <Icon name="brain" />
         </button>
         <button className="cta-card alt" onClick={() => navigate("counsellors")}>
@@ -1099,8 +1099,8 @@ function StreamResultCard({ stream, best, profile, openStream }) {
         </div>
       </div>
       <div className="score-pill">
-        <strong>{stream.score}%</strong>
-        <span>{stream.score > 78 ? "Strong Match" : "Good Match"}</span>
+        <strong>{stream.score}/100</strong>
+        <span>Guidance points</span>
       </div>
       <span className="chev"><Icon name="chevron-right" /></span>
     </button>
@@ -1125,7 +1125,7 @@ function CollegeCard({ college }) {
         </div>
       </div>
       <div className="college-fee">
-        {college.match || 80}% match
+        {Number.isFinite(college.match) ? college.match + "/100 guidance points" : null}
         <span>{college.fee}</span>
       </div>
     </article>
@@ -1149,8 +1149,8 @@ function StreamDetail({ profile, stream, score, navigate }) {
       setAnswer(`For your city, start with ${colleges.slice(0, 3).map((college) => college.name).join(", ")}. Compare commute, fees, affiliation, stream availability and counselling support.`);
     } else {
       const context = score === null
-        ? "Finish the assessment to see your personal stream fit."
-        : `Your current fit score is ${score}%.`;
+        ? "Complete the questionnaire to see rule-based guidance points."
+        : `The questionnaire gave this pathway ${score}/100 guidance points, not a prediction.`;
       setAnswer(`${stream.title} fits when your interests and strengths align with ${stream.tags.join(", ")}. ${context}`);
     }
   };
@@ -1165,7 +1165,7 @@ function StreamDetail({ profile, stream, score, navigate }) {
             <h1>{stream.title}</h1>
             <p>{stream.summary}</p>
           </div>
-          {score !== null && <div className="score-pill"><strong>{score}%</strong><span>{score > 78 ? "Strong Match" : "Good Match"}</span></div>}
+          {score !== null && <div className="score-pill"><strong>{score}/100</strong><span>Guidance points</span></div>}
         </div>
 
         {score !== null && <>
@@ -1362,22 +1362,22 @@ function CoursesPage({ openStream }) {
 
 function PsychometricPage({ profile }) {
   const traits = [
-    { label: "Analytical clarity", value: profile.academics?.math || 7 },
-    { label: "Scientific curiosity", value: profile.academics?.science || 7 },
-    { label: "Communication confidence", value: profile.academics?.english || 7 },
-    { label: "Social reasoning", value: profile.academics?.social || 7 }
+    { label: "Math", value: profile.academics?.math },
+    { label: "Science", value: profile.academics?.science },
+    { label: "English", value: profile.academics?.english },
+    { label: "Social studies", value: profile.academics?.social }
   ];
   return (
     <div className="reveal">
       <div className="recommend-card">
-        <div className="eyebrow" style={{ color: "var(--violet)" }}><Icon name="brain" /> Psychometric preview</div>
-        <h1>Scientific assessment layer</h1>
-        <p>This page is ready for a full 80-question test. For now it uses the profile signals to preview your aptitude pattern.</p>
+        <div className="eyebrow" style={{ color: "var(--violet)" }}><Icon name="brain" /> Subject self-ratings</div>
+        <h1>Your subject self-ratings</h1>
+        <p>These are the subject ratings used by the questionnaire, including defaults you can edit. This is not a personality or aptitude test.</p>
       </div>
       <div className="mini-stat-grid" style={{ marginTop: 18 }}>
         {traits.map((trait) => (
           <div className="mini-stat" key={trait.label}>
-            <strong>{trait.value}/10</strong>
+            <strong>{Number.isFinite(trait.value) ? trait.value + "/10" : "Not rated"}</strong>
             <span>{trait.label}</span>
           </div>
         ))}

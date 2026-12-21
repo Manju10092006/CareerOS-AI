@@ -68,8 +68,8 @@ Most students do not fail because they lack resources. They struggle because the
 
 - Collects student name, city, board, budget, interests, goals, and subject preferences
 - Generates stream recommendations using deterministic scoring logic
-- Shows best-fit stream, match score, percentile-style explanation, and alternate paths
-- Provides college suggestions, courses, psychometric guidance, counsellors, and career paths
+- Shows best-fit stream, rule-based guidance points, and alternate paths
+- Provides college suggestions, courses, subject self-ratings, counsellors, and career paths
 - Designed especially for students deciding after 10th
 
 ```
