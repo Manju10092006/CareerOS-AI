@@ -18,10 +18,10 @@ module.exports = async function handler(req, res) {
 
     return res.status(200).json(result);
   } catch (err) {
-    return res.status(502).json({
+    return res.status(err.code === 'JOOBLE_NOT_CONFIGURED' ? 503 : 502).json({
       success: false,
       source: 'jooble',
-      error: err.message || 'Unable to fetch live jobs',
+      error: 'Unable to fetch live jobs',
       jobs: []
     });
   }

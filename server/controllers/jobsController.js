@@ -1,7 +1,5 @@
 const jobsData = require('../data/jobsData');
 
-const JOOBLE_API_KEY = process.env.JOOBLE_API_KEY || 'a29e9e09-4b4d-4c9d-ad14-48809c6c339f';
-const JOOBLE_URL = `https://jooble.org/api/${JOOBLE_API_KEY}`;
 
 const SKILL_KEYWORDS = [
   'javascript', 'typescript', 'react', 'node', 'express', 'python', 'java',
@@ -75,7 +73,13 @@ async function fetchJoobleJobs({ keywords = 'developer', location = 'India', pag
     page: Number(page) || 1
   };
 
-  const response = await fetch(JOOBLE_URL, {
+  const key = (process.env.JOOBLE_API_KEY || '').trim();
+  if (!key) {
+    const error = new Error('Live job provider is not configured');
+    error.code = 'JOOBLE_NOT_CONFIGURED';
+    throw error;
+  }
+  const response = await fetch(`https://jooble.org/api/${encodeURIComponent(key)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body)
@@ -134,7 +138,7 @@ const getTrendingJobs = async (req, res) => {
       jobs: result.jobs
     });
   } catch (err) {
-    console.warn('Jooble jobs fallback:', err.message);
+    console.warn('Jooble jobs fallback');
     const jobs = filterLocalFallback({ keywords: searchTerm, location });
     return res.json({
       success: true,
@@ -160,7 +164,7 @@ const searchJobs = async (req, res) => {
       jobs: result.jobs
     });
   } catch (err) {
-    console.warn('Jooble search fallback:', err.message);
+    console.warn('Jooble search fallback');
     const jobs = filterLocalFallback({ keywords: searchTerm, location });
     return res.json({
       success: true,
