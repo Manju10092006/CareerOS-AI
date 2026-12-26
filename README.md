@@ -89,7 +89,9 @@ Output: Best stream + explanation + colleges + courses + next steps
 - Helps Class 12 students explore higher education options
 - Supports pathways like engineering, medicine, commerce, management, design, law, and skill-based careers
 - Gives direction for entrance exams such as JEE, EAMCET, NEET, CUET, CLAT, and related tracks
-- Connects subject background with degree choices and future career outcomes
+- Connects subject background with degree choices and future career exploration
+- Includes small, local subject practice sets only for exams with an available question bank; scores are illustrative practice points, not official exam marks, percentiles or admission predictions
+- Practice history stays in memory for the current visit. See [Class 12 practice evidence and testing](docs/engineering/class12-practice.md) for exact routes, scoring and limitations.
 
 ---
 

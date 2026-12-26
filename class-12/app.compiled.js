@@ -1961,38 +1961,35 @@ function calcReadiness(profile, history) {
   const avg = history.reduce((s, t) => s + t.percentage, 0) / history.length;
   return Math.round(base * 0.4 + avg * 0.6);
 }
-function estimatePercentile(score, examId) {
-  const map = {
-    jee_main: {
-      300: 99.9,
-      270: 99,
-      240: 97,
-      210: 93,
-      180: 87,
-      150: 77,
-      120: 63,
-      90: 45,
-      60: 25
-    },
-    neet: {
-      720: 99.9,
-      680: 99,
-      650: 97,
-      600: 93,
-      550: 87,
-      500: 78,
-      450: 65,
-      400: 50,
-      350: 35
-    }
-  };
-  const tbl = map[examId];
-  if (!tbl) return Math.round(score / 3);
-  const scores = Object.keys(tbl).map(Number).sort((a, b) => b - a);
-  for (let s of scores) {
-    if (score >= s) return tbl[s];
-  }
-  return 1;
+// This is a small local practice bank, not an official exam simulation.
+// Never substitute another exam's question bank or infer national percentiles.
+function practiceExams(profile) {
+  return EXAMS.filter(exam => exam.streams.includes(profile?.stream) &&
+    Object.hasOwn(QB, exam.id) && Object.values(QB[exam.id]).some(pool => Array.isArray(pool) && pool.length));
+}
+function practiceSubjects(examId) {
+  return Object.hasOwn(QB, examId) ? Object.keys(QB[examId]).filter(subject =>
+    Array.isArray(QB[examId][subject]) && QB[examId][subject].length) : [];
+}
+function practicePool(profile, cfg) {
+  if (!practiceExams(profile).some(exam => exam.id === cfg.exam) ||
+      !practiceSubjects(cfg.exam).includes(cfg.subject)) return [];
+  return QB[cfg.exam][cfg.subject];
+}
+function practiceResults(questions, answers, assisted) {
+  let correct = 0, wrong = 0, unattempted = 0, assistedCount = 0;
+  questions.forEach((q, i) => {
+    if (assisted[i]) assistedCount++;
+    else if (answers[i] === undefined) unattempted++;
+    else if (answers[i] === q.ans) correct++;
+    else wrong++;
+  });
+  // Generic local practice points, not the official marking for any exam.
+  // Assisted questions cannot raise this score; all questions stay in the denominator.
+  const score = correct * 4 - wrong;
+  const total = questions.length * 4;
+  return { correct, wrong, unattempted, assisted: assistedCount, score, total,
+    percentage: total ? Math.max(0, score / total * 100) : 0 };
 }
 const Icon = {
   home: React.createElement("svg", {
@@ -3201,7 +3198,7 @@ function HomeTab({
   const today = new Date();
   const isStudent = profile.role === "student";
   const statCards = [{
-    label: "Career Readiness",
+    label: "Practice-planning Signal",
     value: `${readiness}/100`,
     sub: readiness >= 80 ? "High practice-planning score" : "Keep practising",
     color: "#6366F1",
@@ -3329,12 +3326,12 @@ function HomeTab({
       color: "#0F172A",
       marginBottom: 2
     }
-  }, "Career Readiness Signal"), React.createElement("div", {
+  }, "Practice-planning Signal"), React.createElement("div", {
     style: {
       fontSize: 12,
       color: "#64748B"
     }
-  }, "Based on your marks, mock tests & preparation activity")), React.createElement("div", {
+  }, "Illustrative rule using entered marks and local practice points; not exam readiness or admission probability.")), React.createElement("div", {
     style: {
       fontSize: 26,
       fontWeight: 800,
@@ -3366,7 +3363,7 @@ function HomeTab({
       fontSize: 11,
       color: "#94A3B8"
     }
-  }, "Exam Ready"))), React.createElement("div", {
+  }, "Higher rule-based score"))), React.createElement("div", {
     style: {
       display: "grid",
       gridTemplateColumns: "1fr 1fr",
@@ -3561,7 +3558,7 @@ function HomeTab({
       fontSize: 15,
       color: "#0F172A"
     }
-  }, "Recent Mock Tests"), React.createElement("button", {
+  }, "Recent Practice Sets"), React.createElement("button", {
     style: {
       fontSize: 12,
       color: "#6366F1",
@@ -4265,12 +4262,13 @@ function MockTests({
   onTestComplete
 }) {
   const [phase, setPhase] = useState("select");
-  const [cfg, setCfg] = useState({
-    exam: "jee_main",
-    subject: "physics",
+  const examOpts = practiceExams(profile);
+  const [cfg, setCfg] = useState(() => ({
+    exam: examOpts[0]?.id || "",
+    subject: practiceSubjects(examOpts[0]?.id || "")[0] || "",
     type: "quick",
     chapter: "all"
-  });
+  }));
   const [questions, setQuestions] = useState([]);
   const [current, setCurrent] = useState(0);
   const [answers, setAnswers] = useState({});
@@ -4278,29 +4276,34 @@ function MockTests({
   const [timer, setTimer] = useState(0);
   const [showSol, setShowSol] = useState(false);
   const [resultData, setResultData] = useState(null);
-  const examOpts = EXAMS.filter(e => e.streams.includes(profile.stream || "pcm"));
-  const subjectMap = {
-    jee_main: ["physics", "chemistry", "maths"],
-    neet: ["physics", "chemistry", "biology"],
-    clat: ["legal", "english"]
-  };
-  const subjects = subjectMap[cfg.exam] || ["physics", "chemistry", "maths"];
+  const [assisted, setAssisted] = useState({});
+  const assistedRef = useRef({});
+  const submitted = useRef(false);
+  const subjects = practiceSubjects(cfg.exam);
+  const pool = practicePool(profile, cfg);
   const qTypeMap = {
     quick: 10,
     chapter: 20,
     full: 30
   };
   const buildQuestions = () => {
-    const pool = QB[cfg.exam]?.[cfg.subject] || QB.jee_main.physics;
     const count = qTypeMap[cfg.type] || 10;
-    const shuffled = [...pool].sort(() => Math.random() - .5);
+    const shuffled = [...pool];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
     return shuffled.slice(0, Math.min(count, shuffled.length));
   };
   const startTest = () => {
     const qs = buildQuestions();
+    if (!qs.length) return;
+    submitted.current = false;
     setQuestions(qs);
     setAnswers({});
     setReviewed({});
+    assistedRef.current = {};
+    setAssisted({});
     setCurrent(0);
     setTimer(0);
     setShowSol(false);
@@ -4313,15 +4316,9 @@ function MockTests({
   }, [phase]);
   const fmtTime = s => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
   const submitTest = () => {
-    let correct = 0,
-      wrong = 0,
-      unattempted = 0;
-    questions.forEach((q, i) => {
-      if (answers[i] === undefined) unattempted++;else if (answers[i] === q.ans) correct++;else wrong++;
-    });
-    const score = correct * 4 - wrong;
-    const total = questions.length * 4;
-    const pct = Math.max(0, score / total * 100);
+    if (submitted.current || !questions.length) return;
+    submitted.current = true;
+    const result = practiceResults(questions, answers, assistedRef.current);
     const examLabel = EXAMS.find(e => e.id === cfg.exam)?.name || cfg.exam;
     const rd = {
       name: `${examLabel} — ${cfg.subject.charAt(0).toUpperCase() + cfg.subject.slice(1)}`,
@@ -4329,18 +4326,16 @@ function MockTests({
       subject: cfg.subject,
       type: cfg.type,
       date: new Date().toLocaleDateString("en-IN"),
-      score,
-      total,
-      correct,
-      wrong,
-      unattempted,
-      timeTaken: Math.round(timer / 60) || 1,
-      percentage: pct
+      ...result,
+      timeTaken: Math.round(timer / 60) || 1
     };
     setResultData(rd);
     onTestComplete(rd);
     setPhase("result");
   };
+  if (!examOpts.length) return React.createElement("div", { className: "card", style: { padding: 24 } },
+    React.createElement("h1", null, "Local practice unavailable"),
+    React.createElement("p", null, "No practice question bank is available for this stream. Explore the exams and official study resources instead."));
   if (phase === "select") return React.createElement("div", null, React.createElement("div", {
     style: {
       marginBottom: 24
@@ -4367,7 +4362,7 @@ function MockTests({
       color: "#64748B",
       fontSize: 14
     }
-  }, "Take chapter-wise or full mock tests. Track accuracy per topic to find and fix weak areas.")), React.createElement("div", {
+  }, "Practise with small local subject question sets. These are not official exams, full mocks or chapter coverage.")), React.createElement("div", {
     style: {
       display: "grid",
       gridTemplateColumns: "1fr 1fr",
@@ -4398,11 +4393,12 @@ function MockTests({
   }, "Exam"), React.createElement("select", {
     className: "inp",
     value: cfg.exam,
-    onChange: e => setCfg(c => ({
-      ...c,
-      exam: e.target.value,
-      subject: subjectMap[e.target.value]?.[0] || "physics"
-    }))
+    onChange: e => {
+      const exam = e.target.value;
+      if (examOpts.some(option => option.id === exam)) setCfg(c => ({
+        ...c, exam, subject: practiceSubjects(exam)[0]
+      }));
+    }
   }, examOpts.map(e => React.createElement("option", {
     key: e.id,
     value: e.id
@@ -4417,10 +4413,11 @@ function MockTests({
   }, "Subject"), React.createElement("select", {
     className: "inp",
     value: cfg.subject,
-    onChange: e => setCfg(c => ({
-      ...c,
-      subject: e.target.value
-    }))
+    onChange: e => {
+      if (subjects.includes(e.target.value)) setCfg(c => ({
+        ...c, subject: e.target.value
+      }));
+    }
   }, subjects.map(s => React.createElement("option", {
     key: s,
     value: s
@@ -4440,19 +4437,16 @@ function MockTests({
     }
   }, [{
     id: "quick",
-    label: "Quick Test",
-    q: 10,
-    time: "~15 min"
+    label: "Quick Practice",
+    q: 10
   }, {
     id: "chapter",
-    label: "Chapter Test",
-    q: 20,
-    time: "~30 min"
+    label: "Extended Practice",
+    q: 20
   }, {
     id: "full",
-    label: "Full Mock",
-    q: 30,
-    time: "~45 min"
+    label: "Largest Set",
+    q: 30
   }].map(t => React.createElement("button", {
     key: t.id,
     className: `ob-tile ${cfg.type === t.id ? "sel" : ""}`,
@@ -4475,11 +4469,14 @@ function MockTests({
       fontSize: 11,
       color: "#94A3B8"
     }
-  }, t.q, " Qs \xB7 ", t.time))))), React.createElement("button", {
+  }, Math.min(t.q, pool.length), " available Qs"))))), React.createElement("p", {
+    style: { fontSize: 12, color: "#64748B" }
+  }, "Sizes are limited to this subject's bank. Practice points: +4 correct, −1 wrong, skipped or solution-assisted questions 0."), React.createElement("button", {
     className: "btn-primary w-full",
     style: {
       marginTop: 8
     },
+    disabled: !pool.length,
     onClick: startTest
   }, "Start Test"))), React.createElement("div", {
     className: "flex flex-col gap-4"
@@ -4495,7 +4492,7 @@ function MockTests({
       color: "#0F172A",
       marginBottom: 12
     }
-  }, "How It Works"), [["Choose exam & subject", "Focus on weak areas by picking specific subjects"], ["Answer timed questions", "Every question has a timer — just like the real exam"], ["Get instant results", "See score, accuracy, and chapter-wise breakdown"], ["Track your progress", "All tests saved. Watch your improvement over time"]].map(([t, d], i) => React.createElement("div", {
+  }, "How It Works"), [["Choose exam & subject", "Only locally available subject banks are offered"], ["Answer questions", "Track elapsed practice time; this is not official exam timing"], ["Review solutions", "Revealed solutions mark questions as assisted and earn no points"], ["Track your progress", "Practice history stays in memory until reload or profile reset"]].map(([t, d], i) => React.createElement("div", {
     key: i,
     style: {
       display: "flex",
@@ -4541,7 +4538,7 @@ function MockTests({
       color: "#4338CA",
       marginBottom: 8
     }
-  }, "Available Question Bank"), [["JEE Main", "Physics, Chemistry, Maths", "24 questions"], ["NEET", "Biology, Physics, Chemistry", "14 questions"], ["CLAT", "Legal Reasoning, English", "5 questions"]].map(([e, s, q]) => React.createElement("div", {
+  }, "Available Question Bank"), examOpts.map(exam => [exam.name, practiceSubjects(exam.id).reduce((count, subject) => count + QB[exam.id][subject].length, 0)]).map(([e, q]) => React.createElement("div", {
     key: e,
     style: {
       display: "flex",
@@ -4559,7 +4556,7 @@ function MockTests({
     style: {
       color: "#6366F1"
     }
-  }, q)))))));
+  }, q, " questions")))))));
   if (phase === "running") {
     const q = questions[current];
     const answered = Object.keys(answers).length;
@@ -4728,8 +4725,14 @@ function MockTests({
         padding: "8px 14px",
         cursor: "pointer"
       },
-      onClick: () => setShowSol(s => !s)
-    }, showSol ? "Hide" : "Show", " Solution")), current < questions.length - 1 ? React.createElement("button", {
+      onClick: () => {
+        if (!showSol) {
+          assistedRef.current = { ...assistedRef.current, [current]: true };
+          setAssisted(assistedRef.current);
+        }
+        setShowSol(s => !s);
+      }
+    }, showSol ? "Hide" : "Show", " Solution", assisted[current] ? " (assisted)" : "")), current < questions.length - 1 ? React.createElement("button", {
       className: "btn-primary",
       style: {
         padding: "9px 18px",
@@ -4816,12 +4819,12 @@ function MockTests({
       correct,
       wrong,
       unattempted,
+      assisted: assistedCount,
       score,
       total,
       percentage,
       timeTaken
     } = resultData;
-    const perc = estimatePercentile(score, cfg.exam);
     return React.createElement("div", {
       style: {
         maxWidth: 760,
@@ -4854,7 +4857,7 @@ function MockTests({
         color: "#64748B",
         fontSize: 14
       }
-    }, "Your detailed results are below. Review solutions and focus on weak areas.")), React.createElement("div", {
+    }, "These are local practice points, not exam marks or admission predictions. Review solutions and focus on weak areas.")), React.createElement("div", {
       className: "card",
       style: {
         padding: 32,
@@ -4880,7 +4883,7 @@ function MockTests({
         color: "#64748B",
         marginBottom: 20
       }
-    }, "Score: ", score, "/", total, " \xB7 Time: ", timeTaken, " min"), React.createElement("div", {
+    }, "Practice points: ", score, "/", total, " \xB7 Approx. time: ", timeTaken, " min"), React.createElement("div", {
       style: {
         display: "grid",
         gridTemplateColumns: "repeat(4,1fr)",
@@ -4902,8 +4905,8 @@ function MockTests({
       col: "#94A3B8",
       bg: "#F1F5F9"
     }, {
-      label: "Percentile (est.)",
-      val: `~${perc}`,
+      label: "Assisted (0 pts)",
+      val: assistedCount,
       col: "#6366F1",
       bg: "#EEF2FF"
     }].map(s => React.createElement("div", {
@@ -4945,10 +4948,11 @@ function MockTests({
       className: "flex flex-col gap-3"
     }, questions.map((q, i) => {
       const ua = answers[i];
+      const wasAssisted = !!assisted[i];
       const isCorrect = ua === q.ans;
       const isSkip = ua === undefined;
-      const col = isSkip ? "#94A3B8" : isCorrect ? "#10B981" : "#EF4444";
-      const bg = isSkip ? "#F8FAFC" : isCorrect ? "#ECFDF5" : "#FEF2F2";
+      const col = wasAssisted ? "#6366F1" : isSkip ? "#94A3B8" : isCorrect ? "#10B981" : "#EF4444";
+      const bg = wasAssisted ? "#EEF2FF" : isSkip ? "#F8FAFC" : isCorrect ? "#ECFDF5" : "#FEF2F2";
       return React.createElement("div", {
         key: i,
         style: {
@@ -4970,7 +4974,7 @@ function MockTests({
           fontWeight: 700,
           color: col
         }
-      }, "Q", i + 1, " \xB7 ", isSkip ? "Skipped" : isCorrect ? "Correct" : "Wrong"), React.createElement("div", {
+      }, "Q", i + 1, " \xB7 ", wasAssisted ? "Assisted (not scored)" : isSkip ? "Skipped" : isCorrect ? "Correct" : "Wrong"), React.createElement("div", {
         style: {
           fontSize: 11,
           color: "#94A3B8"
@@ -5023,7 +5027,7 @@ function ProgressTracker({
   const filtered = selExam === "all" ? testHistory : testHistory.filter(t => t.exam === selExam);
   const avg = filtered.length ? filtered.reduce((s, t) => s + t.percentage, 0) / filtered.length : 0;
   const best = filtered.length ? Math.max(...filtered.map(t => t.percentage)) : 0;
-  const totalQ = filtered.reduce((s, t) => s + (t.correct || 0) + (t.wrong || 0) + (t.unattempted || 0), 0);
+  const totalQ = filtered.reduce((s, t) => s + (t.correct || 0) + (t.wrong || 0) + (t.unattempted || 0) + (t.assisted || 0), 0);
   const totalCorrect = filtered.reduce((s, t) => s + (t.correct || 0), 0);
   const accuracy = totalQ ? totalCorrect / totalQ * 100 : 0;
   function LineChart({
@@ -5195,15 +5199,15 @@ function ProgressTracker({
     val: filtered.length,
     col: "#6366F1"
   }, {
-    label: "Average Score",
+    label: "Avg. Practice Points",
     val: `${avg.toFixed(1)}%`,
     col: "#10B981"
   }, {
-    label: "Best Score",
+    label: "Best Practice Points",
     val: `${best.toFixed(1)}%`,
     col: "#F59E0B"
   }, {
-    label: "Accuracy",
+    label: "Unassisted Correct / All",
     val: `${accuracy.toFixed(0)}%`,
     col: "#8B5CF6"
   }].map(s => React.createElement("div", {
@@ -5237,7 +5241,7 @@ function ProgressTracker({
       color: "#0F172A",
       marginBottom: 16
     }
-  }, "Score Trend"), React.createElement(LineChart, {
+  }, "Practice Points Trend"), React.createElement(LineChart, {
     data: filtered
   }), React.createElement("div", {
     style: {
@@ -5352,7 +5356,7 @@ function ProgressTracker({
     style: {
       borderBottom: "2px solid #F1F5F9"
     }
-  }, ["#", "Test Name", "Date", "Score", "Accuracy", "Time", "Result"].map(h => React.createElement("th", {
+  }, ["#", "Practice Set", "Date", "Points", "Unassisted Correct / All", "Time", "Points %"].map(h => React.createElement("th", {
     key: h,
     style: {
       padding: "0 12px 12px",
@@ -5396,7 +5400,7 @@ function ProgressTracker({
       padding: "12px",
       color: "#64748B"
     }
-  }, t.total ? (t.correct / ((t.correct || 0) + (t.wrong || 0) + (t.unattempted || 0) || 1) * 100).toFixed(0) : 0, "%"), React.createElement("td", {
+  }, t.total ? (t.correct / ((t.correct || 0) + (t.wrong || 0) + (t.unattempted || 0) + (t.assisted || 0) || 1) * 100).toFixed(0) : 0, "%"), React.createElement("td", {
     style: {
       padding: "12px",
       color: "#64748B"
@@ -5655,7 +5659,7 @@ function StudyHub({
     tips: ["6–8 hours of focused study minimum", "Rotate subjects every 2–3 hours to avoid fatigue", "Solve 20–30 questions daily per subject", "Dedicate 1 hour daily to revision", "Take 10-min breaks every 90 minutes (Pomodoro)"]
   }, {
     title: "Mock Test Strategy",
-    tips: ["Take 1 full mock per week 3 months before exam", "Analyse every wrong answer — don't just move on", "Maintain an error log notebook", "Compare your percentile with target cut-off", "Simulate real exam conditions (no interruptions)"]
+    tips: ["Take 1 full mock per week 3 months before exam", "Analyse every wrong answer — don't just move on", "Maintain an error log notebook", "Use only verified official exam results and cutoffs; local practice points are not percentiles", "Simulate real exam conditions (no interruptions)"]
   }, {
     title: "Revision Plan",
     tips: ["Revise completed chapters weekly", "Make short notes for each chapter (2 pages max)", "Use mnemonics for chemistry reactions and biology diagrams", "Solve NCERT exemplar problems for concept clarity", "Last 30 days: only revision + tests, no new topics"]
