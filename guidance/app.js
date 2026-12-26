@@ -805,20 +805,42 @@ function CityStep({ profile, updateProfile }) {
     `${city.name} ${city.state}`.toLowerCase().includes(query.toLowerCase())
   );
 
+  const locationRequest = useRef(0);
+  React.useLayoutEffect(() => () => { locationRequest.current += 1; }, []);
+
+  const selectCity = (city) => {
+    locationRequest.current += 1;
+    setDetectStatus("");
+    updateProfile({ city: city.id });
+  };
+
   const detect = () => {
+    const request = ++locationRequest.current;
     if (!navigator.geolocation) {
       setDetectStatus("Location detection is not available in this browser.");
       return;
     }
+    const finish = (callback) => {
+      if (request !== locationRequest.current) return;
+      locationRequest.current += 1;
+      callback();
+    };
     setDetectStatus("Detecting nearest supported city...");
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        const city = nearestCity([position.coords.latitude, position.coords.longitude]);
-        updateProfile({ city: city.id });
-        setDetectStatus(`Detected nearest supported city: ${city.name}`);
-      },
-      () => setDetectStatus("Location permission was blocked. Select your city manually.")
-    );
+    try {
+      navigator.geolocation.getCurrentPosition(
+        (position) => finish(() => {
+          const city = nearestCity([position.coords.latitude, position.coords.longitude]);
+          updateProfile({ city: city.id });
+          setDetectStatus(`Detected nearest supported city: ${city.name}`);
+        }),
+        (error) => finish(() => setDetectStatus(error?.code === 1
+          ? "Location permission was blocked. Select your city manually."
+          : "Location could not be detected. Select your city manually.")),
+        { timeout: 10000, maximumAge: 0 }
+      );
+    } catch {
+      finish(() => setDetectStatus("Location could not be detected. Select your city manually."));
+    }
   };
 
   return (
@@ -830,13 +852,13 @@ function CityStep({ profile, updateProfile }) {
       <button className="btn btn-ghost" onClick={detect} style={{ marginBottom: 16 }}>
         <Icon name="crosshair" /> Detect my location
       </button>
-      {detectStatus && <p style={{ color: "var(--muted)", marginTop: 0 }}>{detectStatus}</p>}
+      {detectStatus && <p role="status" style={{ color: "var(--muted)", marginTop: 0 }}>{detectStatus}</p>}
       <div className="option-grid three">
         {visibleCities.map((city) => (
           <button
             key={city.id}
             className={`option-card ${profile.city === city.id ? "selected" : ""}`}
-            onClick={() => updateProfile({ city: city.id })}
+            onClick={() => selectCity(city)}
           >
             <div className="option-icon"><CityVisual city={city} /></div>
             <h3>{city.name}</h3>
